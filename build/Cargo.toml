@@ -1,0 +1,8 @@
+[package]
+name = "build"
+version = "0.1.0"
+authors = ["Cody Joseph Krainock <8145889+codyjk@users.noreply.github.com>"]
+edition = "2018"
+
+[dependencies]
+rand = "0.8.4"
