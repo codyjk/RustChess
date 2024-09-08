@@ -1,6 +1,6 @@
 [package]
 name = "chess"
-version = "0.1.0"
+version = "1.0.0"
 authors = ["Cody Joseph Krainock <8145889+codyjk@users.noreply.github.com>"]
 edition = "2018"
 build = "precompile/src/main.rs"
