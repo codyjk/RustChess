@@ -14,10 +14,14 @@ pub fn generate_opening_book(input_file: &str, out: &mut BufWriter<File>) -> std
         if parts.len() == 2 {
             let name = parts[0];
             let moves = parts[1];
-            writeln!(out, "    book.add_line(OpeningLine {{
+            writeln!(
+                out,
+                "    book.add_line(OpeningLine {{
         name: String::from(\"{}\"),
         moves: String::from(\"{}\"),
-    }});", name, moves)?;
+    }});",
+                name, moves
+            )?;
         }
     }
 

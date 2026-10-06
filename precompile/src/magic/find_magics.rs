@@ -149,7 +149,8 @@ fn find_and_write_magics(
     sliding_piece_name: &str,
     out: &mut BufWriter<File>,
 ) -> std::io::Result<()> {
-    writeln!(out,
+    writeln!(
+        out,
         "pub const {}_MAGICS: &[MagicEntry; 64] = &[",
         sliding_piece_name
     )?;
@@ -162,14 +163,16 @@ fn find_and_write_magics(
         let (entry, table) = find_magic(sliding_piece, square, index_bits);
         // In the final move generator, each table is concatenated into one contiguous table
         // for convenience, so an offset is added to denote the start of each segment.
-        writeln!(out,
+        writeln!(
+            out,
             "    MagicEntry {{ mask: 0x{:016X}, magic: 0x{:016X}, shift: {}, offset: {} }},",
             entry.mask.0, entry.magic, entry.shift, total_table_size
         )?;
         total_table_size += table.len();
     }
-    writeln!(out,"];")?;
-    writeln!(out,
+    writeln!(out, "];")?;
+    writeln!(
+        out,
         "pub const {}_TABLE_SIZE: usize = {};",
         sliding_piece_name, total_table_size
     )?;

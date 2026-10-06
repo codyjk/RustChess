@@ -1,0 +1,6 @@
+# Pin the Rust toolchain so that rustfmt and clippy give the same results on every machine.
+# To update: change the version, run `make setup`, then fix any new lint warnings.
+[toolchain]
+channel = "1.98.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

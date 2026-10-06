@@ -5,14 +5,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Build & Test Commands
 
 ```bash
+make setup            # One-time: pinned toolchain, cargo tools, git hook
 make install          # Build with native CPU opts + install (default target)
 make build            # Release build only
 make dev              # Fast dev build (unoptimized)
 make test             # Run all tests (cargo test)
 make bench            # Run benchmarks (cargo bench)
-make lint             # cargo fmt --check + cargo clippy -- -D warnings
+make lint             # fmt check (all packages) + clippy on lib, bins, and tests
+make perft            # Perft depth 5 must equal 129421093
 make pre-commit       # lint + test
+make ci               # lint + test + perft (the same checks as GitHub Actions)
+make profile          # samply CPU profile of perft depth 6
 ```
+
+The toolchain is pinned in `rust-toolchain.toml`. CI runs `.github/workflows/ci.yml`.
 
 Run a single test: `cargo test alpha_beta_searcher::tests::test_alpha_beta_finds_winning_move`
 Run a test module: `cargo test board::tests::`
@@ -48,18 +54,18 @@ Three-layer design separating generic search from chess-specific logic:
 
 ## Code Standards
 
-- **Import order** (enforced by pre-commit hook): std → external crates → `crate::` → `super::`/`self::`, separated by blank lines, alphabetically sorted within groups
+- **Import order**: std → external crates → `crate::` → `super::`/`self::`, separated by blank lines, alphabetically sorted within groups
 - **Module structure**: `mod.rs` files contain only declarations/re-exports, no implementation
 - **Module docstrings**: `//!` comment required at top of all module and implementation files
 - **Max line width**: 100 characters
 - **Edition**: 2018
-- **Pre-commit hook** runs `cargo fmt -- --check` and `cargo clippy -- -D warnings`
+- **Pre-commit hook**: `.githooks/pre-commit` runs `make lint`. `make setup` installs it.
 
 ## Performance Testing
 
 Always use release builds for performance measurement. Quick feedback loop:
 ```bash
-cargo test && chess count-positions --depth 5 | tail -n 1
+make test perft
 ```
 Use depth 4-5 for iteration; depth 6+ for final validation only. Position counts must match exactly after optimization changes (correctness check).
 

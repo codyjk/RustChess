@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn test_player_is_in_check() {
-        let mut move_generator = MoveGenerator::default();
+        let move_generator = MoveGenerator::default();
         let mut board = chess_position! {
             .......k
             .....ppp
@@ -142,21 +142,13 @@ mod tests {
         board.lose_castle_rights(CastleRights::all());
         board.set_turn(Color::White);
 
-        assert!(player_is_in_check(
-            &board,
-            &mut move_generator,
-            Color::White
-        ));
-        assert!(!player_is_in_check(
-            &board,
-            &mut move_generator,
-            Color::Black
-        ));
+        assert!(player_is_in_check(&board, &move_generator, Color::White));
+        assert!(!player_is_in_check(&board, &move_generator, Color::Black));
     }
 
     #[test]
     fn test_player_is_in_checkmate() {
-        let mut move_generator = MoveGenerator::default();
+        let move_generator = MoveGenerator::default();
         let mut board = chess_position! {
             .......k
             ........
@@ -172,12 +164,12 @@ mod tests {
 
         assert!(player_is_in_checkmate(
             &mut board,
-            &mut move_generator,
+            &move_generator,
             Color::White
         ));
         assert!(!player_is_in_checkmate(
             &mut board,
-            &mut move_generator,
+            &move_generator,
             Color::Black
         ));
     }

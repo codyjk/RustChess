@@ -218,7 +218,7 @@ mod tests {
         let initial_hash_2 = board2.current_position_hash();
         assert_eq!(initial_hash_1, initial_hash_2);
 
-        let board1_moves = vec![
+        let board1_moves = [
             std_move!(E2, E4),
             std_move!(E7, E5),
             std_move!(G1, F3),
@@ -228,7 +228,7 @@ mod tests {
             castle_kingside!(Color::White),
         ];
 
-        let board2_moves = vec![
+        let board2_moves = [
             std_move!(G1, F3),
             std_move!(B8, C6),
             std_move!(E2, E4),

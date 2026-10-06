@@ -1361,15 +1361,15 @@ mod tests {
         ];
         expected_black_moves.sort();
 
-        let mut targets = Targets::default();
+        let targets = Targets::default();
 
         let mut white_moves = smallvec![];
-        generate_castle_moves(&mut white_moves, &board, Color::White, &mut targets);
+        generate_castle_moves(&mut white_moves, &board, Color::White, &targets);
         chess_move_list_with_effect_set_to_none(&mut white_moves);
         white_moves.sort();
 
         let mut black_moves = smallvec![];
-        generate_castle_moves(&mut black_moves, &board, Color::Black, &mut targets);
+        generate_castle_moves(&mut black_moves, &board, Color::Black, &targets);
         chess_move_list_with_effect_set_to_none(&mut black_moves);
         black_moves.sort();
 
@@ -1399,15 +1399,15 @@ mod tests {
         let expected_white_moves: ChessMoveList = smallvec![castle_kingside!(Color::White)];
         let expected_black_moves: ChessMoveList = smallvec![castle_queenside!(Color::Black)];
 
-        let mut targets = Targets::default();
+        let targets = Targets::default();
         targets.generate_attack_targets(&board, Color::Black);
 
         let mut white_moves = smallvec![];
-        generate_castle_moves(&mut white_moves, &board, Color::White, &mut targets);
+        generate_castle_moves(&mut white_moves, &board, Color::White, &targets);
         chess_move_list_with_effect_set_to_none(&mut white_moves);
 
         let mut black_moves = smallvec![];
-        generate_castle_moves(&mut black_moves, &board, Color::Black, &mut targets);
+        generate_castle_moves(&mut black_moves, &board, Color::Black, &targets);
         chess_move_list_with_effect_set_to_none(&mut black_moves);
 
         assert_eq!(expected_white_moves, white_moves);

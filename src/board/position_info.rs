@@ -42,6 +42,8 @@ impl PositionInfo {
 }
 
 #[cfg(test)]
+// The loop index is also the square number, so a range loop is the clearest form.
+#[allow(clippy::needless_range_loop)]
 mod tests {
     use common::bitboard::{Square, ORDERED_SQUARES};
 
@@ -129,6 +131,7 @@ mod tests {
             );
             hash ^= ZOBRIST_PIECES_TABLE[random_piece as usize][i][Color::White as usize];
         }
-        assert_eq!(position_info.current_position_hash(), 0);
+        assert_eq!(hash, 0);
+        assert_eq!(position_info.current_position_hash(), hash);
     }
 }

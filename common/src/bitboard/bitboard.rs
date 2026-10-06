@@ -80,7 +80,10 @@ impl Bitboard {
     /// Panics if the bitboard does not represent exactly one square.
     #[inline]
     pub fn to_square(self) -> Square {
-        debug_assert!(self.count_ones() == 1, "Bitboard must represent exactly one square");
+        debug_assert!(
+            self.count_ones() == 1,
+            "Bitboard must represent exactly one square"
+        );
         Square::new(self.0.trailing_zeros() as u8)
     }
 }

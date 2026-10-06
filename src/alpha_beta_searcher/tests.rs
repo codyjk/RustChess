@@ -105,7 +105,7 @@ impl Evaluator<NimState> for NimEvaluator {
             }
         } else {
             // pile % 4 == 0 is a losing position for the player to move
-            if state.pile % 4 == 0 {
+            if state.pile.is_multiple_of(4) {
                 if state.is_player_one_turn {
                     -100
                 } else {
@@ -2051,7 +2051,7 @@ fn test_move_reordering_killer_equals_pv() {
     // Store same move as both PV (via TT) and killer
     context.store_killer(0, pv_move.clone());
 
-    let mut moves = vec![NimMove { take: 2 }, pv_move.clone(), NimMove { take: 3 }];
+    let mut moves = [NimMove { take: 2 }, pv_move.clone(), NimMove { take: 3 }];
 
     // Reorder with PV
     if let Some(pos) = moves.iter().position(|m| m == &pv_move) {
@@ -2105,7 +2105,7 @@ fn test_move_reordering_multiple_killers() {
         "Secondary killer should be previous"
     );
 
-    let mut moves = vec![
+    let mut moves = [
         NimMove { take: 3 },
         NimMove { take: 1 },
         NimMove { take: 2 },

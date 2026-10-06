@@ -35,7 +35,10 @@ pub fn write_zobrist_tables(out: &mut BufWriter<File>) -> std::io::Result<()> {
 
     // Write the generated values into a format that can be used in a Rust module
     writeln!(out, "#[rustfmt::skip]")?;
-    writeln!(out, "pub const ZOBRIST_PIECES_TABLE: [[[u64; 2]; 64]; 6] = [")?;
+    writeln!(
+        out,
+        "pub const ZOBRIST_PIECES_TABLE: [[[u64; 2]; 64]; 6] = ["
+    )?;
     for piece_index in 0..PIECES.len() {
         writeln!(out, "    [  // {}", PIECES[piece_index])?;
         for square_index in 0..SQUARES {
@@ -52,7 +55,10 @@ pub fn write_zobrist_tables(out: &mut BufWriter<File>) -> std::io::Result<()> {
     writeln!(out, "];")?;
 
     writeln!(out, "\n#[rustfmt::skip]")?;
-    writeln!(out, "pub const ZOBRIST_CASTLING_RIGHTS_TABLE: [u64; 16] = [")?;
+    writeln!(
+        out,
+        "pub const ZOBRIST_CASTLING_RIGHTS_TABLE: [u64; 16] = ["
+    )?;
     for rights in zobrist_castling_rights.iter() {
         writeln!(out, "    {},", rights)?;
     }

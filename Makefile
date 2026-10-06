@@ -1,15 +1,32 @@
-.PHONY: help install build test bench fmt clippy clean clean-cache watch play lint pre-commit ci info
+.PHONY: help setup install build dev test nextest perft bench fmt fmt-check clippy clean clean-cache watch play benchmark-alpha-beta profile lint pre-commit ci info
 
-RUSTFLAGS := RUSTFLAGS="-C target-cpu=native"
+# Build for the CPU of this machine. CI sets NATIVE_FLAGS to empty, because a cached
+# native binary can fail on a runner with a different CPU.
+NATIVE_FLAGS := RUSTFLAGS="-C target-cpu=native"
+
+# Cargo tools that `make setup` installs.
+CARGO_TOOLS := samply cargo-nextest
+
+# Expected perft result at depth 5. Use it to check that move generation is correct.
+PERFT_DEPTH_5 := 129421093
 
 .DEFAULT_GOAL := install
 
+setup: ## Install the pinned toolchain, the cargo tools, and the git hook
+	rustup toolchain install
+	@if command -v cargo-binstall >/dev/null 2>&1; then \
+		cargo binstall --no-confirm --locked --disable-strategies quick-install $(CARGO_TOOLS); \
+	else \
+		cargo install --locked $(CARGO_TOOLS); \
+	fi
+	git config core.hooksPath .githooks
+
 install: ## Build with native CPU optimizations and install to ~/.cargo/bin
-	$(RUSTFLAGS) cargo install --path . --locked
+	$(NATIVE_FLAGS) cargo install --path . --locked
 	@which chess
 
 build: ## Build release with native CPU optimizations (no install)
-	$(RUSTFLAGS) cargo build --release
+	$(NATIVE_FLAGS) cargo build --release
 
 dev: ## Build development version
 	cargo build
@@ -17,17 +34,25 @@ dev: ## Build development version
 test: ## Run all tests
 	cargo test
 
+nextest: ## Run all tests with cargo-nextest (does not run doc tests)
+	cargo nextest run
+
+perft: ## Check the perft count at depth 5
+	@$(NATIVE_FLAGS) cargo run --release --quiet -- count-positions --depth 5 | tail -n 1 \
+		| grep "total positions: $(PERFT_DEPTH_5)," \
+		|| (echo "perft failed: expected $(PERFT_DEPTH_5) positions at depth 5 (build error, panic, or wrong count)" >&2; exit 1)
+
 bench: ## Run benchmarks
 	cargo bench
 
-fmt: ## Format code
-	cargo fmt
+fmt: ## Format code in all packages (chess, common, precompile)
+	cargo fmt --all
 
-fmt-check: ## Check formatting
-	cargo fmt -- --check
+fmt-check: ## Check formatting in all packages
+	cargo fmt --all -- --check
 
-clippy: ## Run clippy
-	cargo clippy -- -D warnings
+clippy: ## Run clippy on the library, binaries, and tests
+	cargo clippy --lib --bins --tests -- -D warnings
 
 lint: fmt-check clippy ## Run format check and clippy
 
@@ -48,12 +73,12 @@ play: install ## Play against engine
 benchmark-alpha-beta: install ## Run alpha-beta benchmark
 	chess benchmark-alpha-beta --depth 4
 
-profile: ## Profile with flamegraph (requires sudo)
-	sudo cargo flamegraph --bench pvp_benchmark
+profile: build ## Profile perft at depth 6 with samply (opens the Firefox Profiler)
+	samply record ./target/release/chess count-positions --depth 6
 
 pre-commit: lint test ## Run pre-commit checks
 
-ci: lint test ## Run CI checks
+ci: lint test perft ## Run CI checks
 
 info: ## Show installed binary info
 	@which chess

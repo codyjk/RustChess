@@ -4,6 +4,17 @@ This guide provides information for developers working on the chess engine codeb
 
 ## Development Setup
 
+### One-Time Setup
+
+```bash
+make setup
+```
+
+This command does these steps:
+1. Installs the Rust toolchain that `rust-toolchain.toml` pins, with `rustfmt` and `clippy`. This step needs rustup 1.28 or later.
+2. Installs the cargo tools that the Makefile uses (`samply`, `cargo-nextest`). It uses `cargo binstall` if it is available, and `cargo install` if not.
+3. Sets `core.hooksPath` to `.githooks`, so that the pre-commit hook runs.
+
 ### Building and Running
 
 ```bash
@@ -32,10 +43,16 @@ cargo bench
 cargo fmt
 
 # Lint code (required before commit)
-cargo clippy -- -D warnings
+make lint
 
-# Profile with flamegraph
-sudo cargo flamegraph --bench pvp_benchmark
+# Check perft at depth 5 (move generation correctness)
+make perft
+
+# Run the same checks as CI (lint, test, perft)
+make ci
+
+# Profile perft at depth 6 with samply
+make profile
 ```
 
 ### Common Subcommands
@@ -202,7 +219,7 @@ The codebase follows idiomatic Rust module organization practices:
 
 ### Import Organization
 
-All imports follow a consistent ordering standard (enforced by the pre-commit hook):
+All imports follow this ordering standard. Stable rustfmt does not enforce it, so keep this order by hand:
 
 1. Standard library (`std::`, `core::`)
 2. External crates (`common`, `rayon`, `smallvec`, etc.)
@@ -227,16 +244,24 @@ use super::helper::Helper;
 
 ### Pre-Commit Hook
 
-Located at `.git/hooks/pre-commit`. Runs automatically before commits:
-- `cargo fmt -- --check` - Verify formatting
-- `cargo clippy -- -D warnings` - Enforce zero warnings
+The hook is `.githooks/pre-commit`. `make setup` installs it. It runs `make lint` before each commit:
+- `cargo fmt --all -- --check` - Verify formatting in all packages
+- `cargo clippy --lib --bins --tests -- -D warnings` - Enforce zero warnings, including in tests
 
-If checks fail, commit is rejected. Fix issues before committing.
+If a check fails, git rejects the commit. Fix the issues, then commit again.
+
+The hook checks the working tree, not only the staged changes.
+
+### Continuous Integration
+
+GitHub Actions runs `.github/workflows/ci.yml` on each push to `main` and on each pull request. It runs `make lint`, `make test`, and `make perft` with the pinned toolchain.
 
 ### Code Quality Enforcement
 
 - **`rustfmt.toml`** - Configuration file documenting the import style standard and other formatting rules.
-- **Pre-commit hook** (`.git/hooks/pre-commit`) - Automatically runs `cargo fmt -- --check` and `cargo clippy -- -D warnings` before each commit to ensure code quality and consistency.
+- **`rust-toolchain.toml`** - Pins the Rust version, so that `rustfmt` and `clippy` give the same results on every machine.
+- **Pre-commit hook** (`.githooks/pre-commit`) - Runs `make lint` before each commit.
+- **CI** (`.github/workflows/ci.yml`) - Runs lint, tests, and perft on each push to `main` and on each pull request.
 
 ## Profiling and Optimization
 
@@ -276,10 +301,14 @@ The engine includes instrumentation for tracking allocations:
 
 #### Visual Profiling
 
-**Flamegraph:**
+**samply:**
 ```bash
-sudo cargo flamegraph --bench pvp_benchmark
+make profile
 ```
+
+This command builds a release binary and records perft at depth 6. samply then opens the result in the Firefox Profiler. It does not need `sudo` on macOS. On Linux, set `kernel.perf_event_paranoid` to 1 or lower first.
+
+The image below is an older flamegraph capture of the `pvp_benchmark` benchmark:
 
 ![Flamegraph of the `pvp_benchmark` benchmark](./pvp_benchmark.svg)
 

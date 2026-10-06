@@ -832,7 +832,10 @@ fn test_check_extension_finds_deeper_mate() {
     );
 
     // Verify the move is sensible (should be a checking move or lead to mate)
-    assert!(chess_move.to_string().len() > 0, "Should find a valid move");
+    assert!(
+        !chess_move.to_string().is_empty(),
+        "Should find a valid move"
+    );
 }
 
 #[test]
