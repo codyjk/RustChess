@@ -1,6 +1,6 @@
-use thiserror::Error;
+//! Errors for board operations.
 
-use crate::chess_move::en_passant::EnPassantChessMove;
+use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum BoardError {
@@ -19,7 +19,7 @@ pub enum BoardError {
     #[error("Cannot undo en passant, the piece is not a pawn")]
     EnPassantNonPawnMoveUndoError,
     #[error("En passant didn't result in a capture")]
-    EnPassantDidNotResultInCaptureError { _chess_move: EnPassantChessMove },
+    EnPassantDidNotResultInCaptureError,
     #[error(
         "Invalid castle move, king can only move 2 squares to left or right on its original rank"
     )]

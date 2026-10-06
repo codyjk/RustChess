@@ -1,7 +1,8 @@
-//! FEN serialization - converts Board to FEN string.
+//! FEN serialization: converts a Board to a FEN string.
 
-use crate::board::Board;
 use common::bitboard::Square;
+
+use super::Board;
 
 /// Converts a Board to FEN (Forsyth–Edwards Notation) string.
 pub fn to_fen(board: &Board) -> String {
@@ -33,8 +34,8 @@ pub fn to_fen(board: &Board) -> String {
     // 2. Active color
     fen.push(' ');
     fen.push(match board.turn() {
-        crate::board::color::Color::White => 'w',
-        crate::board::color::Color::Black => 'b',
+        super::color::Color::White => 'w',
+        super::color::Color::Black => 'b',
     });
 
     // 3. Castling rights
@@ -43,7 +44,7 @@ pub fn to_fen(board: &Board) -> String {
     if castle_rights.is_empty() {
         fen.push('-');
     } else {
-        use crate::board::castle_rights::CastleRights;
+        use super::castle_rights::CastleRights;
         if castle_rights.contains(CastleRights::white_kingside()) {
             fen.push('K');
         }
@@ -80,7 +81,7 @@ pub fn to_fen(board: &Board) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::input_handler::fen::STARTING_POSITION_FEN;
+    use crate::board::fen::STARTING_POSITION_FEN;
 
     #[test]
     fn test_starting_position_fen() {

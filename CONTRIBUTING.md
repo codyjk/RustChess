@@ -125,6 +125,7 @@ Interior nodes use incremental selection (pick-best) instead of a full sort — 
   - `color.rs`, `piece.rs` - Color and piece type definitions
   - `castle_rights.rs`, `halfmove_clock.rs`, `fullmove_number.rs` - Game state newtypes
   - `display.rs`, `error.rs`, `move_info.rs`, `position_info.rs` - Board utilities
+  - `fen.rs`, `fen_serialize.rs` - FEN notation parsing and serialization
   - `tests.rs` - Board state tests
 - `chess_move/` - Move types and application
   - `chess_move.rs` - `ChessMove` enum with all move variants
@@ -136,6 +137,7 @@ Interior nodes use incremental selection (pick-best) instead of a full sort — 
   - `generator.rs` - Main move generation logic with caching
   - `targets.rs` - Calculate attack/movement targets for pieces
   - `magic_table.rs` - Magic bitboards for sliding pieces (rooks, bishops, queens)
+  - `rules.rs` - Check, checkmate, and game ending rules
 - `evaluate/` - Position scoring
   - `evaluation.rs` - Board evaluation heuristic (material + position)
   - `evaluation_tables.rs` - Piece-square tables for positional scoring
@@ -144,13 +146,13 @@ Interior nodes use incremental selection (pick-best) instead of a full sort — 
   - `engine.rs` - Computer player using alpha-beta search
   - `input_source.rs`, `renderer.rs` - Trait abstractions for I/O
   - `display.rs`, `action.rs`, `mode.rs`, `util.rs` - Game utilities
+  - `menu_input.rs` - End-of-game menu input
   - `stockfish_interface.rs`, `stockfish_elo.rs` - Stockfish integration for testing
   - `position_counter.rs`, `alpha_beta_benchmark.rs` - Performance testing utilities
 - `book/` - Opening book
   - `book.rs` - Opening book lookup for move suggestions
-- `input_handler/` - Input parsing
-  - `fen.rs`, `fen_serialize.rs` - FEN notation parsing and serialization
-  - `input.rs` - User input handling
+- `input_handler/` - Move input parsing
+  - `input.rs` - User move input handling
 - `cli/` - Command-line interface
   - `args.rs` - Argument parsing
   - `commands/` - Subcommand implementations (play, uci, benchmark, etc.)
@@ -268,8 +270,8 @@ Analyze the "Sort by top of stack" section to identify hot functions.
 #### Memory Profiler (Built-In)
 
 The engine includes instrumentation for tracking allocations:
-- Automatically tracks board clones and MoveGenerator allocations
-- Output shown after `count-positions` command
+- Tracks board clones and MoveGenerator allocations in builds with `--features instrumentation`
+- Shows the counts after the `count-positions` command in those builds
 - Add custom counters using `MemoryProfiler::record_*()` methods in `src/diagnostics/memory_profiler.rs`
 
 #### Visual Profiling

@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use crate::board::color::Color;
 use crate::chess_move::chess_move::ChessMove;
-use crate::evaluate::GameEnding;
 use crate::game::display::GameDisplay;
 use crate::game::engine::Engine;
+use crate::move_generator::GameEnding;
 use crate::tui::TuiApp;
 
 pub trait GameRenderer {

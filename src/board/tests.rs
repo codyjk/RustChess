@@ -1,91 +1,50 @@
-use crate::chess_move::chess_move_effect::ChessMoveEffect;
-use crate::{castle_kingside, std_move};
+//! Board state tests.
 
-use super::*;
-use crate::chess_move::castle::CastleChessMove;
-use crate::chess_move::chess_move::ChessMove;
-use crate::chess_move::standard::StandardChessMove;
 use common::bitboard::*;
 
+use super::*;
+
 #[test]
-fn test_zobrist_hashing_is_equal_for_transpositions() {
-    let mut board1 = Board::default();
-    let mut board2 = Board::default();
-    let initial_hash_1 = board1.current_position_hash();
-    let initial_hash_2 = board2.current_position_hash();
-    assert_eq!(initial_hash_1, initial_hash_2);
-
-    let board1_moves = vec![
-        std_move!(E2, E4),
-        std_move!(E7, E5),
-        std_move!(G1, F3),
-        std_move!(B8, C6),
-        std_move!(F1, C4),
-        std_move!(G8, F6),
-        castle_kingside!(Color::White),
-    ];
-
-    let board2_moves = vec![
-        std_move!(G1, F3),
-        std_move!(B8, C6),
-        std_move!(E2, E4),
-        std_move!(E7, E5),
-        std_move!(F1, C4),
-        std_move!(G8, F6),
-        castle_kingside!(Color::White),
-    ];
-
-    let mut board1_hashes = vec![initial_hash_1];
-    let mut board2_hashes = vec![initial_hash_2];
-
-    for (move1, move2) in board1_moves.iter().zip(board2_moves.iter()) {
-        move1.apply(&mut board1).unwrap();
-        move2.apply(&mut board2).unwrap();
-        board1_hashes.push(board1.current_position_hash());
-        board2_hashes.push(board2.current_position_hash());
-    }
-    assert_eq!(
-        board1.current_position_hash(),
-        board2.current_position_hash()
-    );
-
-    // undo the moves and see that we get back to the same position
-    board1_hashes.pop();
-    board2_hashes.pop();
-    for (move1, move2) in board1_moves.iter().rev().zip(board2_moves.iter().rev()) {
-        move1.undo(&mut board1).unwrap();
-        move2.undo(&mut board2).unwrap();
-        println!(
-            "hashes: {} and {}",
-            board1.current_position_hash(),
-            board2.current_position_hash()
-        );
-        // compare to the last hash in the vec
-        assert_eq!(
-            board1.current_position_hash(),
-            board1_hashes.pop().unwrap(),
-            "hash 1 should be equal after undoing moves"
-        );
-        assert_eq!(
-            board2.current_position_hash(),
-            board2_hashes.pop().unwrap(),
-            "hash 2 should be equal after undoing moves"
-        );
-    }
-    assert_eq!(
-        board1.current_position_hash(),
-        board2.current_position_hash(),
-        "hashes should be equal after undoing moves"
-    );
-    assert_eq!(
-        initial_hash_1,
-        board1.current_position_hash(),
-        "hashes should be equal to the initial hash"
-    );
-    assert_eq!(
-        initial_hash_2,
-        board2.current_position_hash(),
-        "hashes should be equal to the initial hash"
-    );
+fn test_board_fen_methods_round_trip() {
+    let fen = "r3k2r/pp3ppp/2n5/3pP3/8/8/PPP2PPP/R3K2R w Kq d6 0 12";
+    let board: Board = fen.parse().unwrap();
+    assert_eq!(board.to_fen(), fen);
+    assert_eq!(Board::default().to_fen(), fen::STARTING_POSITION_FEN);
 }
 
+#[test]
+fn test_board_display_renders_grid_and_turn() {
+    let mut board = Board::new();
+    board.put(Square::A1, Piece::King, Color::White).unwrap();
+
+    let expected = concat!(
+        "    a   b   c   d   e   f   g   h\n",
+        "  ┌───┬───┬───┬───┬───┬───┬───┬───┐\n",
+        "8 │ · │   │ · │   │ · │   │ · │   │ 8\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "7 │   │ · │   │ · │   │ · │   │ · │ 7\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "6 │ · │   │ · │   │ · │   │ · │   │ 6\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "5 │   │ · │   │ · │   │ · │   │ · │ 5\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "4 │ · │   │ · │   │ · │   │ · │   │ 4\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "3 │   │ · │   │ · │   │ · │   │ · │ 3\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "2 │ · │   │ · │   │ · │   │ · │   │ 2\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "1 │ ♚ │ · │   │ · │   │ · │   │ · │ 1\n",
+        "  └───┴───┴───┴───┴───┴───┴───┴───┘\n",
+        "    a   b   c   d   e   f   g   h\n",
+        "\n",
+        "Turn: white\n"
+    );
+    assert_eq!(board.to_string(), expected);
+}
+
+#[test]
+fn test_board_display_has_no_terminal_control_codes() {
+    let rendered = Board::default().to_string();
+    assert!(!rendered.contains('\u{1b}'));
+}

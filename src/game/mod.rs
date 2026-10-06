@@ -6,6 +6,7 @@ pub mod display;
 pub mod engine;
 pub mod input_source;
 pub mod r#loop; // `loop` is reserved keyword, need to escape with `r#`
+pub mod menu_input;
 pub mod mode;
 pub mod position_counter;
 pub mod puzzle_suite;

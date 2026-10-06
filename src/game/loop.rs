@@ -41,8 +41,9 @@ use crate::game::action::GameAction;
 use crate::game::display::GameDisplay;
 use crate::game::engine::{Engine, EngineConfig, EngineError};
 use crate::game::input_source::InputSource;
+use crate::game::menu_input::{parse_menu_input, MenuInput};
 use crate::game::renderer::GameRenderer;
-use crate::input_handler::{InputError, MenuInput, MoveInput};
+use crate::input_handler::{InputError, MoveInput};
 
 use crossterm::event::{self, Event, KeyCode, KeyModifiers};
 
@@ -125,7 +126,7 @@ impl<I: InputSource, R: GameRenderer> GameLoop<I, R> {
 
     /// Update logic when game has ended
     fn update_game_ended(&mut self) -> Option<GameAction> {
-        match crate::input_handler::parse_menu_input() {
+        match parse_menu_input() {
             Ok(MenuInput::StartOver) => {
                 self.restart_game();
                 None
@@ -222,7 +223,7 @@ impl<I: InputSource, R: GameRenderer> GameLoop<I, R> {
 
 /// View model containing all data needed for rendering
 struct ViewModel {
-    game_ending: Option<crate::evaluate::GameEnding>,
+    game_ending: Option<crate::move_generator::GameEnding>,
     current_turn: Color,
     last_move: Option<(ChessMove, String)>,
 }

@@ -67,6 +67,5 @@ pub fn run_count_positions(depth: u8, strategy: CountPositionsStrategy) {
         total_positions as f64 / total_duration.as_secs_f64()
     );
 
-    println!();
     MemoryProfiler::print_stats();
 }

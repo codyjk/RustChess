@@ -12,9 +12,9 @@ use crate::book::{Book, BookMove};
 use crate::chess_move::algebraic_notation::enumerate_candidate_moves_with_algebraic_notation;
 use crate::chess_move::chess_move::ChessMove;
 use crate::chess_search::search_best_move_with_history;
-use crate::evaluate::{self, GameEnding};
+use crate::evaluate;
 use crate::input_handler::MoveInput;
-use crate::move_generator::MoveGenerator;
+use crate::move_generator::{self, GameEnding, MoveGenerator};
 use common::bitboard::Square;
 use thiserror::Error;
 
@@ -133,7 +133,7 @@ impl Engine {
 
     pub fn check_game_over(&mut self) -> Option<GameEnding> {
         let turn = self.state.board.turn();
-        evaluate::game_ending(
+        move_generator::game_ending(
             &mut self.state.board,
             &self.move_generator,
             turn,
@@ -679,7 +679,10 @@ mod tests {
 
         let game_over = engine.check_game_over();
         assert!(
-            matches!(game_over, Some(crate::evaluate::GameEnding::Checkmate)),
+            matches!(
+                game_over,
+                Some(crate::move_generator::GameEnding::Checkmate)
+            ),
             "Should detect checkmate, got {:?}",
             game_over
         );
@@ -781,7 +784,7 @@ mod tests {
 
         let game_over = engine.check_game_over();
         assert!(
-            matches!(game_over, Some(crate::evaluate::GameEnding::Draw)),
+            matches!(game_over, Some(crate::move_generator::GameEnding::Draw)),
             "Should detect threefold repetition as draw, got {:?}",
             game_over
         );

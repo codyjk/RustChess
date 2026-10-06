@@ -6,15 +6,18 @@ use common::bitboard::{Bitboard, Square};
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
-use crate::{
-    chess_position,
-    input_handler::fen::{parse_fen, FenParseError},
-};
+use crate::chess_position;
 
 use super::{
-    castle_rights::CastleRights, error::BoardError, fullmove_number::FullmoveNumber,
-    halfmove_clock::HalfmoveClock, move_info::MoveInfo, piece_set::PieceSet,
-    position_info::PositionInfo, Color, Piece,
+    castle_rights::CastleRights,
+    error::BoardError,
+    fen::{parse_fen, FenParseError},
+    fullmove_number::FullmoveNumber,
+    halfmove_clock::HalfmoveClock,
+    move_info::MoveInfo,
+    piece_set::PieceSet,
+    position_info::PositionInfo,
+    Color, Piece,
 };
 
 /// Represents the state of a chess board.
@@ -225,12 +228,13 @@ impl Board {
 
     /// Convert the board position to FEN (Forsyth-Edwards Notation) string
     pub fn to_fen(&self) -> String {
-        crate::input_handler::fen_serialize::to_fen(self)
+        super::fen_serialize::to_fen(self)
     }
 }
 
 impl Clone for Board {
     fn clone(&self) -> Self {
+        #[cfg(feature = "instrumentation")]
         crate::diagnostics::memory_profiler::MemoryProfiler::record_board_clone();
         Self {
             white: self.white.clone(),

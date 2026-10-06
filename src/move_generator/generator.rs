@@ -25,8 +25,8 @@ use crate::chess_move::{
     chess_move_effect::ChessMoveEffect, en_passant::EnPassantChessMove,
     pawn_promotion::PawnPromotionChessMove, standard::StandardChessMove,
 };
-use crate::evaluate::{player_is_in_check, player_is_in_checkmate};
 
+use super::rules::{player_is_in_check, player_is_in_checkmate};
 use super::targets::{
     generate_pawn_attack_targets, generate_pawn_move_targets, PieceTargetList, PinInfo, Targets,
 };
@@ -60,6 +60,7 @@ impl Default for MoveGenerator {
 
 impl MoveGenerator {
     pub fn new() -> Self {
+        #[cfg(feature = "instrumentation")]
         crate::diagnostics::memory_profiler::MemoryProfiler::record_movegen_create();
         Self {
             targets: Targets::default(),

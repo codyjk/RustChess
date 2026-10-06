@@ -154,7 +154,7 @@ impl Evaluator<Board> for ChessEvaluator {
 
     #[inline]
     fn is_in_check(&self, state: &mut Board) -> bool {
-        evaluate::current_player_is_in_check(state, &self.move_generator)
+        move_generator::current_player_is_in_check(state, &self.move_generator)
     }
 
     #[inline]

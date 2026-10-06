@@ -31,6 +31,7 @@ Three-layer design separating generic search from chess-specific logic:
 3. **`board/` + `move_generator/`** — Board state with bitboard representation, `StateStack` for undo (apply/undo pattern avoids cloning during search), and magic bitboard move generation. `chess_move/` has an enum with variants: Standard, Castle, EnPassant, PawnPromotion, each implementing `ChessMoveEffect`.
 
 ### Other key modules
+- **`diagnostics/`**: Leaf utility (no `crate::` imports). Any layer can call `MemoryProfiler`. Calls in hot paths (`Board::clone`, `MoveGenerator::new`) are behind `#[cfg(feature = "instrumentation")]`.
 - **`precompile/`** — Build script (`build = "precompile/src/main.rs"`) generates Zobrist hash tables, magic bitboard lookup tables, and opening book at compile time
 - **`common/`** — `Bitboard` (u64 wrapper) and `Square` (u8 newtype) shared between engine and precompiler
 - **`game/`** — Game loop with `InputSource`/`GameRenderer` trait abstractions for I/O modularity

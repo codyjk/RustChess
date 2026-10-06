@@ -128,9 +128,9 @@ depth: 5, positions: 124064942, positions per second: 349045107.3455229
 depth: 6, positions: 3317378318, positions per second: 262101541.1108804
 total positions: 3446730166, total duration: 13.042077s, positions per second: 264277704.08041602
 
-Board clones: 5285741
-MoveGen creates: 1
 ```
+
+Builds with `--features instrumentation` also print the board clone and `MoveGenerator` creation counts.
 
 This is a pure depth-first search of all possible positions - no pruning is applied.
 
@@ -200,7 +200,7 @@ RustChess/
     ├── evaluate/         # Position evaluation
     ├── game/             # Game loop and engine coordination
     ├── book/             # Opening book lookup
-    ├── input_handler/    # FEN parsing and input handling
+    ├── input_handler/    # Move input parsing
     ├── cli/              # Command-line interface
     ├── uci/              # UCI protocol implementation
     ├── tui/              # Terminal user interface
@@ -217,13 +217,13 @@ RustChess/
   * [`prelude`](./src/prelude.rs) - Common types re-exported for convenience (`Board`, `Color`, `Piece`, `ChessMove`, `Bitboard`, `Square`)
   * [`alpha_beta_searcher`](./src/alpha_beta_searcher/mod.rs) - Generic alpha-beta search algorithm, independent of chess
   * [`chess_search`](./src/chess_search/mod.rs) - Chess-specific trait implementations for the search algorithm
-  * [`board`](./src/board/mod.rs) - Chess board state representation, including newtype wrappers (`CastleRights`, `HalfmoveClock`, `FullmoveNumber`) and state management (`StateStack`)
+  * [`board`](./src/board/mod.rs) - Chess board state representation, FEN parsing and serialization, including newtype wrappers (`CastleRights`, `HalfmoveClock`, `FullmoveNumber`) and state management (`StateStack`)
   * [`chess_move`](./src/chess_move/mod.rs) - Chess move types and application logic
-  * [`move_generator`](./src/move_generator/mod.rs) - Chess move generation with magic bitboards
+  * [`move_generator`](./src/move_generator/mod.rs) - Chess move generation with magic bitboards, and check, checkmate, and game ending rules
   * [`evaluate`](./src/evaluate/mod.rs) - Tapered position evaluation (material, piece-square tables, pawn structure, piece activity, king safety, mobility)
   * [`game`](./src/game/mod.rs) - Game loop and engine coordination, with separate `InputSource` and `GameRenderer` traits for modularity
   * [`book`](./src/book/mod.rs) - Opening book lookup for move suggestions
-  * [`input_handler`](./src/input_handler/mod.rs) - FEN parsing and position validation
+  * [`input_handler`](./src/input_handler/mod.rs) - Move input parsing (coordinate and algebraic notation)
   * [`cli`](./src/cli/mod.rs) - Command-line interface with subcommands
   * [`uci`](./src/uci/mod.rs) - UCI protocol implementation for GUI integration
   * [`tui`](./src/tui/mod.rs) - Terminal user interface with ratatui

@@ -16,8 +16,8 @@ use ratatui::{
 
 use crate::board::color::Color;
 use crate::chess_move::ChessMove;
-use crate::evaluate::GameEnding;
 use crate::game::engine::Engine;
+use crate::move_generator::GameEnding;
 use crate::tui::{board_widget::BoardWidget, Theme};
 
 /// Game state information for rendering

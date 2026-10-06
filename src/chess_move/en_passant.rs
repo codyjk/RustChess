@@ -103,9 +103,7 @@ impl EnPassantChessMove {
         let captures_square = self.captures_square(color);
 
         if board.remove(captures_square).is_none() {
-            return Err(BoardError::EnPassantDidNotResultInCaptureError {
-                _chess_move: self.clone(),
-            });
+            return Err(BoardError::EnPassantDidNotResultInCaptureError);
         }
 
         board.reset_halfmove_clock();
@@ -250,6 +248,27 @@ mod tests {
         assert_eq!(Some((Piece::Pawn, Color::White)), board.get(D4));
         assert_eq!(Some((Piece::Pawn, Color::Black)), board.get(E4));
         assert_eq!(Some(D3), board.peek_en_passant_target());
+    }
+
+    #[test]
+    fn test_apply_en_passant_without_captured_pawn_fails() {
+        let mut board = chess_position! {
+            ........
+            ........
+            ........
+            ........
+            ....p...
+            ........
+            ........
+            ........
+        };
+
+        let en_passant = en_passant_move!(E4, D3);
+        let result = en_passant.apply(&mut board);
+        assert!(matches!(
+            result,
+            Err(BoardError::EnPassantDidNotResultInCaptureError)
+        ));
     }
 
     #[test]

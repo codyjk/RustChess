@@ -420,6 +420,5 @@ pub fn run_alpha_beta_benchmark(depth: u8, parallel: bool, position_filter: Opti
 
     summary.print(depth, parallel);
 
-    println!();
     MemoryProfiler::print_stats();
 }

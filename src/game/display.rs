@@ -1,8 +1,11 @@
+//! Terminal frame rendering for the game loop.
+
+use std::fmt::Write;
+
+use termion::{clear, cursor};
+
 use crate::board::{color::Color, Board};
 use crate::chess_move::chess_move::ChessMove;
-use common::bitboard::Square;
-use std::fmt::Write;
-use termion::{clear, cursor};
 
 pub struct GameDisplay {
     buffer: String,
@@ -36,36 +39,10 @@ impl GameDisplay {
     ) {
         self.clear();
 
-        // Board header
-        self.buffer.push_str("    a   b   c   d   e   f   g   h\n");
-        self.buffer
-            .push_str("  ┌───┬───┬───┬───┬───┬───┬───┬───┐\n");
-
-        // Board squares
-        for rank in (0..8u8).rev() {
-            self.buffer.push_str(&format!("{} │", rank + 1));
-            for file in 0..8u8 {
-                let square = Square::from_rank_file(rank, file);
-                let piece_str = match board.get(square) {
-                    Some((piece, color)) => piece.to_unicode_piece_char(color).to_string(),
-                    None => if (rank + file) % 2 == 0 { " " } else { "·" }.to_string(),
-                };
-                self.buffer.push_str(&format!(" {} │", piece_str));
-            }
-            self.buffer.push_str(&format!(" {}\n", rank + 1));
-
-            if rank > 0 {
-                self.buffer
-                    .push_str("  ├───┼───┼───┼───┼───┼───┼───┼───┤\n");
-            } else {
-                self.buffer
-                    .push_str("  └───┴───┴───┴───┴───┴───┴───┴───┘\n");
-            }
-        }
-
-        // Board footer
-        self.buffer
-            .push_str("    a   b   c   d   e   f   g   h\n\n");
+        board
+            .write_grid(&mut self.buffer)
+            .expect("writing to a String cannot fail");
+        self.buffer.push('\n');
 
         // Opening name
         if let Some(opening) = opening_name {
@@ -89,5 +66,92 @@ impl GameDisplay {
 
     pub fn buffer(self) -> String {
         self.buffer
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use common::bitboard::Square;
+
+    use crate::chess_move::standard::StandardChessMove;
+    use crate::std_move;
+
+    use super::*;
+
+    const STARTING_GRID: &str = concat!(
+        "    a   b   c   d   e   f   g   h\n",
+        "  ┌───┬───┬───┬───┬───┬───┬───┬───┐\n",
+        "8 │ ♜ │ ♞ │ ♝ │ ♛ │ ♚ │ ♝ │ ♞ │ ♜ │ 8\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "7 │ ♟ │ ♟ │ ♟ │ ♟ │ ♟ │ ♟ │ ♟ │ ♟ │ 7\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "6 │ · │   │ · │   │ · │   │ · │   │ 6\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "5 │   │ · │   │ · │   │ · │   │ · │ 5\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "4 │ · │   │ · │   │ · │   │ · │   │ 4\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "3 │   │ · │   │ · │   │ · │   │ · │ 3\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "2 │ ♟ │ ♟ │ ♟ │ ♟ │ ♟ │ ♟ │ ♟ │ ♟ │ 2\n",
+        "  ├───┼───┼───┼───┼───┼───┼───┼───┤\n",
+        "1 │ ♜ │ ♞ │ ♝ │ ♛ │ ♚ │ ♝ │ ♞ │ ♜ │ 1\n",
+        "  └───┴───┴───┴───┴───┴───┴───┴───┘\n",
+        "    a   b   c   d   e   f   g   h\n"
+    );
+
+    #[test]
+    fn test_render_game_state_output() {
+        let mut display = GameDisplay::new();
+        display.render_game_state(
+            &Board::default(),
+            Color::White,
+            None,
+            Some("stats"),
+            Some("Opening X"),
+        );
+
+        let expected = format!(
+            "{}{}{}\nOpening: Opening X\nTurn: white\n\nstats\n",
+            cursor::Goto(1, 1),
+            clear::All,
+            STARTING_GRID
+        );
+        assert_eq!(display.buffer(), expected);
+    }
+
+    #[test]
+    fn test_render_game_state_shows_last_move() {
+        let last_move = std_move!(Square::E2, Square::E4);
+        let mut display = GameDisplay::new();
+        display.render_game_state(
+            &Board::default(),
+            Color::Black,
+            Some((&last_move, "e4")),
+            None,
+            None,
+        );
+
+        let expected = format!(
+            "{}{}{}\nTurn: black\nLast move: e4\n",
+            cursor::Goto(1, 1),
+            clear::All,
+            STARTING_GRID
+        );
+        assert_eq!(display.buffer(), expected);
+    }
+
+    #[test]
+    fn test_render_game_state_minimal_output() {
+        let mut display = GameDisplay::new();
+        display.render_game_state(&Board::default(), Color::Black, None, None, None);
+
+        let expected = format!(
+            "{}{}{}\nTurn: black\n",
+            cursor::Goto(1, 1),
+            clear::All,
+            STARTING_GRID
+        );
+        assert_eq!(display.buffer(), expected);
     }
 }

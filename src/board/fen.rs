@@ -1,9 +1,12 @@
-use crate::board::{
+//! FEN parsing: converts a FEN string to a Board.
+
+use common::bitboard::Square;
+use thiserror::Error;
+
+use super::{
     castle_rights::CastleRights, color::Color, error::BoardError, fullmove_number::FullmoveNumber,
     halfmove_clock::HalfmoveClock, piece::Piece, Board,
 };
-use common::bitboard::Square;
-use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum FenParseError {

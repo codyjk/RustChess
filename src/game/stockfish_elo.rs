@@ -15,9 +15,9 @@ use ratatui::{
 use crate::board::color::Color;
 use crate::board::piece::Piece;
 use crate::board::Board;
-use crate::evaluate::GameEnding;
 use crate::game::engine::{Engine, EngineConfig};
 use crate::game::stockfish_interface::Stockfish;
+use crate::move_generator::GameEnding;
 use crate::tui::{board_widget::BoardWidget, Theme};
 
 const GAMES_PER_ELO: usize = 10;

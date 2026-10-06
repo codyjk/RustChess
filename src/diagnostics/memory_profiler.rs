@@ -16,7 +16,12 @@ impl MemoryProfiler {
         MOVEGEN_CREATES.fetch_add(1, Ordering::Relaxed);
     }
 
+    /// Prints the counts. The counts are recorded only with the `instrumentation` feature.
     pub fn print_stats() {
+        if !cfg!(feature = "instrumentation") {
+            return;
+        }
+        println!();
         println!("Board clones: {}", BOARD_CLONES.load(Ordering::Relaxed));
         println!(
             "MoveGen creates: {}",

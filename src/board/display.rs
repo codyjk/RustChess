@@ -1,13 +1,48 @@
-use crate::game::display::GameDisplay;
+//! Text rendering of the board, and the `chess_position!` test macro.
+
+use std::fmt;
+
+use common::bitboard::Square;
 
 use super::Board;
-use std::fmt;
+
+impl Board {
+    /// Writes the board grid with file and rank labels. Rank 8 is at the top.
+    pub fn write_grid(&self, out: &mut impl fmt::Write) -> fmt::Result {
+        writeln!(out, "    a   b   c   d   e   f   g   h")?;
+        writeln!(out, "  ┌───┬───┬───┬───┬───┬───┬───┬───┐")?;
+
+        for rank in (0..8u8).rev() {
+            write!(out, "{} │", rank + 1)?;
+            for file in 0..8u8 {
+                let square = Square::from_rank_file(rank, file);
+                match self.get(square) {
+                    Some((piece, color)) => {
+                        write!(out, " {} │", piece.to_unicode_piece_char(color))?
+                    }
+                    None => {
+                        let empty = if (rank + file) % 2 == 0 { " " } else { "·" };
+                        write!(out, " {} │", empty)?
+                    }
+                }
+            }
+            writeln!(out, " {}", rank + 1)?;
+
+            if rank > 0 {
+                writeln!(out, "  ├───┼───┼───┼───┼───┼───┼───┼───┤")?;
+            } else {
+                writeln!(out, "  └───┴───┴───┴───┴───┴───┴───┴───┘")?;
+            }
+        }
+
+        writeln!(out, "    a   b   c   d   e   f   g   h")
+    }
+}
 
 impl fmt::Display for Board {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let mut ui = GameDisplay::new();
-        ui.render_game_state(self, self.turn(), None, None, None);
-        write!(f, "{}", ui.buffer())
+        self.write_grid(f)?;
+        write!(f, "\nTurn: {}\n", self.turn())
     }
 }
 
