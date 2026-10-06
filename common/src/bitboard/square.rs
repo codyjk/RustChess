@@ -1,4 +1,5 @@
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
+
 use regex::Regex;
 
 use crate::bitboard::bitboard::Bitboard;
@@ -49,7 +50,7 @@ impl Square {
     }
 
     pub fn from_algebraic(s: &str) -> Option<Self> {
-        static RE: Lazy<Regex> = Lazy::new(|| Regex::new("^([a-hA-H])([1-8])$").unwrap());
+        static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^([a-hA-H])([1-8])$").unwrap());
         let caps = RE.captures(s)?;
         let file = match caps[1].chars().next()?.to_ascii_lowercase() {
             'a' => 0,

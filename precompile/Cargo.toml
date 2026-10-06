@@ -3,8 +3,9 @@ name = "precompile"
 version = "0.1.0"
 authors = ["Cody Joseph Krainock <8145889+codyjk@users.noreply.github.com>"]
 edition = "2018"
+publish = false
 
 [dependencies]
 common = { path = "../common" }
 log = "0.4.14"
-rand = { version = "0.8.4", default-features = false, features = ["std", "std_rng"] }
+fastrand = "2"

@@ -3,3 +3,6 @@
 /common/target
 *.cast
 *.log
+# common and precompile are built through the root package, which uses the root Cargo.lock.
+/common/Cargo.lock
+/precompile/Cargo.lock

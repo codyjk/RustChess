@@ -12,7 +12,7 @@ make setup
 
 This command does these steps:
 1. Installs the Rust toolchain that `rust-toolchain.toml` pins, with `rustfmt` and `clippy`. This step needs rustup 1.28 or later.
-2. Installs the cargo tools that the Makefile uses (`samply`, `cargo-nextest`). It uses `cargo binstall` if it is available, and `cargo install` if not.
+2. Installs the cargo tools that the Makefile uses (`samply`, `cargo-nextest`, `cargo-machete`, `cargo-deny`). It uses `cargo binstall` if it is available, and `cargo install` if not.
 3. Sets `core.hooksPath` to `.githooks`, so that the pre-commit hook runs.
 
 ### Building and Running
@@ -48,7 +48,12 @@ make lint
 # Check perft at depth 5 (move generation correctness)
 make perft
 
-# Run the same checks as CI (lint, test, perft)
+# Check dependencies: unused crates (cargo-machete), and advisories, bans,
+# licenses, and sources (cargo-deny, configured in deny.toml).
+# This needs network access, because cargo-deny downloads the advisory database.
+make deps
+
+# Run the same checks as CI (lint, deps, test, perft)
 make ci
 
 # Profile perft at depth 6 with samply
@@ -127,7 +132,7 @@ Interior nodes use incremental selection (pick-best) instead of a full sort — 
 - `alpha_beta_searcher/` - Generic search algorithm with traits
   - `search.rs` - Core alpha-beta with iterative deepening, aspiration windows, quiescence, NMP, RFP, futility pruning, LMR, check extensions
   - `traits.rs` - Game-agnostic trait definitions (`MoveGenerator`, `Evaluator`, `MoveOrderer`)
-  - `transposition_table.rs` - DashMap-backed cache with depth-preferred replacement
+  - `transposition_table.rs` - Fixed-size, lock-free table with two slots per bucket (depth-preferred and always-replace)
   - `killer_moves.rs` - Thread-local killer move storage for parallel search
   - `tests.rs` - Comprehensive search algorithm tests
 - `chess_search/` - Chess-specific search implementations
@@ -254,14 +259,15 @@ The hook checks the working tree, not only the staged changes.
 
 ### Continuous Integration
 
-GitHub Actions runs `.github/workflows/ci.yml` on each push to `main` and on each pull request. It runs `make lint`, `make test`, and `make perft` with the pinned toolchain.
+GitHub Actions runs `.github/workflows/ci.yml` on each push to `main` and on each pull request. It runs `make lint`, `make deps`, `make test`, and `make perft` with the pinned toolchain.
 
 ### Code Quality Enforcement
 
 - **`rustfmt.toml`** - Configuration file documenting the import style standard and other formatting rules.
 - **`rust-toolchain.toml`** - Pins the Rust version, so that `rustfmt` and `clippy` give the same results on every machine.
 - **Pre-commit hook** (`.githooks/pre-commit`) - Runs `make lint` before each commit.
-- **CI** (`.github/workflows/ci.yml`) - Runs lint, tests, and perft on each push to `main` and on each pull request.
+- **CI** (`.github/workflows/ci.yml`) - Runs lint, dependency checks, tests, and perft on each push to `main` and on each pull request.
+- **`deny.toml`** - cargo-deny configuration. Each ignored advisory has a reason. Remove the entry when the reason is gone.
 
 ## Profiling and Optimization
 

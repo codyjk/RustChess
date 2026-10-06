@@ -13,8 +13,9 @@ make test             # Run all tests (cargo test)
 make bench            # Run benchmarks (cargo bench)
 make lint             # fmt check (all packages) + clippy on lib, bins, and tests
 make perft            # Perft depth 5 must equal 129421093
+make deps             # cargo machete (unused deps) + cargo deny (advisories, bans, licenses, sources); needs network
 make pre-commit       # lint + test
-make ci               # lint + test + perft (the same checks as GitHub Actions)
+make ci               # lint + deps + test + perft (the same checks as GitHub Actions)
 make profile          # samply CPU profile of perft depth 6
 ```
 
@@ -30,7 +31,7 @@ Build with instrumentation: `cargo build --release --features instrumentation`
 
 Three-layer design separating generic search from chess-specific logic:
 
-1. **`alpha_beta_searcher/`** — Game-agnostic alpha-beta search with iterative deepening, aspiration windows, quiescence search, transposition table (DashMap-backed with depth-preferred replacement), and killer moves (thread-local). Pruning: null move pruning, reverse futility pruning, futility pruning, late move reductions (logarithmic). Extensions: check extensions. Defines traits in `traits.rs`: `GameState`, `GameMove`, `MoveGenerator`, `Evaluator`, `MoveOrderer`. Tests use a Nim game implementation to validate the algorithm independently of chess.
+1. **`alpha_beta_searcher/`**: Game-agnostic alpha-beta search with iterative deepening, aspiration windows, quiescence search, transposition table (fixed-size, lock-free `Vec<UnsafeCell<_>>`; each bucket has a depth-preferred slot and an always-replace slot), and killer moves (thread-local). Pruning: null move pruning, reverse futility pruning, futility pruning, late move reductions (logarithmic). Extensions: check extensions. Defines traits in `traits.rs`: `GameState`, `GameMove`, `MoveGenerator`, `Evaluator`, `MoveOrderer`. Tests use a Nim game implementation to validate the algorithm independently of chess.
 
 2. **`chess_search/`** — Implements the generic search traits for chess. `implementation.rs` bridges the search algorithm to chess types. `move_orderer.rs` handles PV moves, MVV-LVA capture ordering, killer moves, history heuristic, and incremental move selection (pick-best).
 

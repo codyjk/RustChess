@@ -3,10 +3,10 @@
 //! This module provides zero-overhead compile-time instrumentation using the tracing crate.
 //! Enable with `--features instrumentation` to collect timing statistics.
 
-use once_cell::sync::Lazy;
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
+
 use thread_local::ThreadLocal;
 use tracing::span;
 use tracing_subscriber::layer::{Context, SubscriberExt};
@@ -15,8 +15,8 @@ use tracing_subscriber::Layer;
 
 /// Thread-local timing data to minimize cross-thread contention.
 /// Each thread has its own HashMap with no lock during hot path access.
-static THREAD_TIMING_DATA: Lazy<ThreadLocal<Mutex<HashMap<String, (u64, u64)>>>> =
-    Lazy::new(|| ThreadLocal::new());
+static THREAD_TIMING_DATA: LazyLock<ThreadLocal<Mutex<HashMap<String, (u64, u64)>>>> =
+    LazyLock::new(ThreadLocal::new);
 
 /// Custom tracing layer that collects timing statistics for each instrumented span.
 struct TimingLayer;

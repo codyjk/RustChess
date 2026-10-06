@@ -1,11 +1,11 @@
-.PHONY: help setup install build dev test nextest perft bench fmt fmt-check clippy clean clean-cache watch play benchmark-alpha-beta profile lint pre-commit ci info
+.PHONY: help setup install build dev test nextest perft deps bench fmt fmt-check clippy clean clean-cache watch play benchmark-alpha-beta profile lint pre-commit ci info
 
 # Build for the CPU of this machine. CI sets NATIVE_FLAGS to empty, because a cached
 # native binary can fail on a runner with a different CPU.
 NATIVE_FLAGS := RUSTFLAGS="-C target-cpu=native"
 
 # Cargo tools that `make setup` installs.
-CARGO_TOOLS := samply cargo-nextest
+CARGO_TOOLS := samply cargo-nextest cargo-machete cargo-deny
 
 # Expected perft result at depth 5. Use it to check that move generation is correct.
 PERFT_DEPTH_5 := 129421093
@@ -41,6 +41,10 @@ perft: ## Check the perft count at depth 5
 	@$(NATIVE_FLAGS) cargo run --release --quiet -- count-positions --depth 5 | tail -n 1 \
 		| grep "total positions: $(PERFT_DEPTH_5)," \
 		|| (echo "perft failed: expected $(PERFT_DEPTH_5) positions at depth 5 (build error, panic, or wrong count)" >&2; exit 1)
+
+deps: ## Check for unused dependencies, advisories, licenses, and sources
+	cargo machete
+	cargo deny check
 
 bench: ## Run benchmarks
 	cargo bench
@@ -78,7 +82,7 @@ profile: build ## Profile perft at depth 6 with samply (opens the Firefox Profil
 
 pre-commit: lint test ## Run pre-commit checks
 
-ci: lint test perft ## Run CI checks
+ci: lint deps test perft ## Run CI checks
 
 info: ## Show installed binary info
 	@which chess

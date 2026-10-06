@@ -1,4 +1,3 @@
-use rand::seq::SliceRandom;
 use std::fmt;
 use std::str::FromStr;
 
@@ -26,9 +25,7 @@ impl Color {
     }
 
     pub fn random() -> Self {
-        *Self::ALL
-            .choose(&mut rand::thread_rng())
-            .expect("ALL array should never be empty")
+        Self::ALL[fastrand::usize(..Self::ALL.len())]
     }
 }
 

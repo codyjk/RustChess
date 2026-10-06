@@ -1,8 +1,8 @@
 //! Terminal frame rendering for the game loop.
 
-use std::fmt::Write;
-
-use termion::{clear, cursor};
+use crossterm::cursor::MoveTo;
+use crossterm::terminal::{Clear, ClearType};
+use crossterm::Command;
 
 use crate::board::{color::Color, Board};
 use crate::chess_move::chess_move::ChessMove;
@@ -26,7 +26,8 @@ impl GameDisplay {
 
     pub fn clear(&mut self) {
         self.buffer.clear();
-        write!(self.buffer, "{}{}", cursor::Goto(1, 1), clear::All).unwrap();
+        MoveTo(0, 0).write_ansi(&mut self.buffer).unwrap();
+        Clear(ClearType::All).write_ansi(&mut self.buffer).unwrap();
     }
 
     pub fn render_game_state(
@@ -78,6 +79,9 @@ mod tests {
 
     use super::*;
 
+    /// Moves the cursor to the top left corner, then clears the screen.
+    const CLEAR_SCREEN: &str = "\x1b[1;1H\x1b[2J";
+
     const STARTING_GRID: &str = concat!(
         "    a   b   c   d   e   f   g   h\n",
         "  ┌───┬───┬───┬───┬───┬───┬───┬───┐\n",
@@ -112,10 +116,8 @@ mod tests {
         );
 
         let expected = format!(
-            "{}{}{}\nOpening: Opening X\nTurn: white\n\nstats\n",
-            cursor::Goto(1, 1),
-            clear::All,
-            STARTING_GRID
+            "{}{}\nOpening: Opening X\nTurn: white\n\nstats\n",
+            CLEAR_SCREEN, STARTING_GRID
         );
         assert_eq!(display.buffer(), expected);
     }
@@ -133,10 +135,8 @@ mod tests {
         );
 
         let expected = format!(
-            "{}{}{}\nTurn: black\nLast move: e4\n",
-            cursor::Goto(1, 1),
-            clear::All,
-            STARTING_GRID
+            "{}{}\nTurn: black\nLast move: e4\n",
+            CLEAR_SCREEN, STARTING_GRID
         );
         assert_eq!(display.buffer(), expected);
     }
@@ -146,12 +146,7 @@ mod tests {
         let mut display = GameDisplay::new();
         display.render_game_state(&Board::default(), Color::Black, None, None, None);
 
-        let expected = format!(
-            "{}{}{}\nTurn: black\n",
-            cursor::Goto(1, 1),
-            clear::All,
-            STARTING_GRID
-        );
+        let expected = format!("{}{}\nTurn: black\n", CLEAR_SCREEN, STARTING_GRID);
         assert_eq!(display.buffer(), expected);
     }
 }
