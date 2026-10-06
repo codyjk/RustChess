@@ -8,10 +8,6 @@ all-features = true
 # Each ignored advisory has a reason. Remove the entry when the reason is gone.
 yanked = "deny"
 ignore = [
-    # structopt is in maintenance mode. The clap 4 migration removes it.
-    { id = "RUSTSEC-2022-0104", reason = "structopt: removed by the clap 4 migration" },
-    # proc-macro-error is unmaintained. Only structopt-derive uses it.
-    { id = "RUSTSEC-2024-0370", reason = "proc-macro-error: removed by the clap 4 migration" },
     # paste is unmaintained. ratatui 0.28 and 0.29 use it. A ratatui upgrade is a separate change.
     { id = "RUSTSEC-2024-0436", reason = "paste: comes from ratatui 0.28, no fix in that version" },
 ]

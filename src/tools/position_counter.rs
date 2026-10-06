@@ -8,7 +8,7 @@ use crate::chess_search::search_best_move;
 use crate::diagnostics::memory_profiler::MemoryProfiler;
 use crate::move_generator::MoveGenerator;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub enum CountPositionsStrategy {
     All,
     AlphaBeta,

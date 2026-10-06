@@ -43,11 +43,12 @@ Three-layer design separating generic search from chess-specific logic:
 - **`diagnostics/`**: Leaf utility (no `crate::` imports). Any layer can call `MemoryProfiler`. Calls in hot paths (`Board::clone`, `MoveGenerator::new`) are behind `#[cfg(feature = "instrumentation")]`.
 - **`precompile/`** — Build script (`build = "precompile/src/main.rs"`) generates Zobrist hash tables, magic bitboard lookup tables, and opening book at compile time
 - **`common/`** — `Bitboard` (u64 wrapper) and `Square` (u8 newtype) shared between engine and precompiler
-- **`game/`** — Game loop with `InputSource`/`GameRenderer` trait abstractions for I/O modularity
+- **`game/`**: Game loop with `InputSource`/`GameRenderer` trait abstractions for I/O modularity. `game/session.rs` runs games and switches modes.
 - **`uci/`** — UCI protocol state machine for GUI integration
 - **`tui/`** — ratatui-based terminal UI, colors customizable via `tui_colors.toml`
 - **`evaluate/`** — Tapered evaluation with material, piece-square tables (separate MG/EG for all piece types), pawn structure (passed/doubled/isolated/backward/connected), piece activity (bishop pair, knight outposts, rook on open files/7th rank), king safety (pawn shield, open file penalty, knight attack units), and piece mobility (knights + bishops via magic bitboards). Uses `LazyLock<Targets>` singleton for standalone eval; during search, shares `MoveGenerator::targets()` to avoid duplicate allocation.
-- **`cli/`** — StructOpt subcommands (play, watch, pvp, uci, calculate-best-move, count-positions, benchmark-alpha-beta, determine-stockfish-elo, solve-puzzles)
+- **`cli/`**: clap 4 commands: `play`, `watch`, `pvp`, `best-move`, `uci`, and `dev` (`perft`, `search-bench`, `elo`, `puzzles`). Each command returns `anyhow::Result`, and `main` exits with code 1 on an error. The old command names are hidden aliases.
+- **`tools/`**: the code for the `dev` commands (perft, search benchmark, Stockfish Elo, puzzle suite).
 
 ### Key patterns
 - Parallel search at root level only, using Rayon. Conditional cloning (only when parallelizing with 10+ moves).
@@ -75,8 +76,8 @@ Use depth 4-5 for iteration; depth 6+ for final validation only. Position counts
 
 Puzzle solve rates measure eval quality (not latency):
 ```bash
-chess solve-puzzles              # all tiers
-chess solve-puzzles --tier 1     # tactical only (depth 6, fast)
-chess solve-puzzles --tier 2     # BK strategic (depth 10)
-chess solve-puzzles --tier 3     # deep positional (depth 12, slow)
+chess dev puzzles                # all tiers
+chess dev puzzles --tier 1       # tactical only (depth 6, fast)
+chess dev puzzles --tier 2       # BK strategic (depth 10)
+chess dev puzzles --tier 3       # deep positional (depth 12, slow)
 ```

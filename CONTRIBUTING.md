@@ -71,13 +71,13 @@ make profile
 chess play --depth 4 --color white
 
 # Calculate best move from FEN position
-chess calculate-best-move --fen "1Q6/8/8/8/8/k1K5/8/8 w - - 0 1"
+chess best-move --fen "1Q6/8/8/8/8/k1K5/8/8 w - - 0 1"
 
 # Count positions (performance test)
-chess count-positions --depth 6 --strategy alpha-beta
+chess dev perft --depth 6 --strategy alpha-beta
 
 # Test against Stockfish
-chess determine-stockfish-elo --depth 6 --starting-elo 2000
+chess dev elo --depth 6 --starting-elo 2000
 ```
 
 ## Architecture
@@ -171,17 +171,21 @@ Interior nodes use incremental selection (pick-best) instead of a full sort — 
   - `loop.rs` - Main game loop using `InputSource` and `GameRenderer` traits
   - `engine.rs` - Computer player using alpha-beta search
   - `input_source.rs`, `renderer.rs` - Trait abstractions for I/O
-  - `display.rs`, `action.rs`, `mode.rs`, `util.rs` - Game utilities
+  - `display.rs`, `action.rs`, `mode.rs` - Game utilities
   - `menu_input.rs` - End-of-game menu input
-  - `stockfish_interface.rs`, `stockfish_elo.rs` - Stockfish integration for testing
-  - `position_counter.rs`, `alpha_beta_benchmark.rs` - Performance testing utilities
+  - `session.rs` - Runs games and switches between play, watch, and pvp
 - `book/` - Opening book
   - `book.rs` - Opening book lookup for move suggestions
 - `input_handler/` - Move input parsing
   - `input.rs` - User move input handling
-- `cli/` - Command-line interface
-  - `args.rs` - Argument parsing
-  - `commands/` - Subcommand implementations (play, uci, benchmark, etc.)
+- `cli/` - Command-line interface (clap 4)
+  - `args.rs` - Top-level commands and dispatch, including the hidden old command names
+  - `game.rs` - `play`, `watch`, `pvp`
+  - `analyze.rs` - `best-move`
+  - `uci.rs` - `uci`
+  - `dev.rs` - `dev perft`, `dev search-bench`, `dev elo`, `dev puzzles`
+- `tools/` - Code for the developer tools
+  - `position_counter.rs`, `alpha_beta_benchmark.rs`, `stockfish_elo.rs`, `puzzle_suite.rs`
 - `uci/` - UCI protocol implementation
   - `protocol.rs` - UCI protocol state machine
   - `command_parser.rs` - UCI command parsing
@@ -284,7 +288,7 @@ This section provides a systematic approach to profiling and optimizing codepath
 
 **macOS:**
 ```bash
-chess count-positions --depth 6 2>&1 &
+chess dev perft --depth 6 2>&1 &
 CHESS_PID=$!
 sleep 1
 sample $CHESS_PID 30 -file /tmp/profile.txt
@@ -294,7 +298,7 @@ tail -n 100 /tmp/profile.txt  # See "Sort by top of stack" summary
 
 **Linux:**
 ```bash
-chess count-positions --depth 6 2>&1 &
+chess dev perft --depth 6 2>&1 &
 CHESS_PID=$!
 sleep 1
 perf record -p $CHESS_PID sleep 30
@@ -307,7 +311,7 @@ Analyze the "Sort by top of stack" section to identify hot functions.
 
 The engine includes instrumentation for tracking allocations:
 - Tracks board clones and MoveGenerator allocations in builds with `--features instrumentation`
-- Shows the counts after the `count-positions` command in those builds
+- Shows the counts after the `dev perft` command in those builds
 - Add custom counters using `MemoryProfiler::record_*()` methods in `src/diagnostics/memory_profiler.rs`
 
 #### Visual Profiling
@@ -351,7 +355,7 @@ cargo build --release --features instrumentation
 
 **Run benchmark:**
 ```bash
-./target/release/chess benchmark-alpha-beta --depth 4
+./target/release/chess dev search-bench --depth 4
 ```
 
 **Output shows:**
@@ -379,12 +383,12 @@ apply                                       321011382    392248.92         1.22
 
 Measure performance before making changes:
 ```bash
-chess count-positions --depth 5 | tail -n 1
+chess dev perft --depth 5 | tail -n 1
 ```
 
 Record key metrics: positions/second, duration, memory profiler stats.
 
-**Quick feedback loops are essential**: Use shallow depths (depth 4-5) during development for fast iteration. Deep profiling (depth 6+) should be reserved for final validation, as it takes significantly longer. The `count-positions` command provides immediate feedback on performance changes, allowing you to iterate quickly and validate optimizations before investing time in comprehensive profiling.
+**Quick feedback loops are essential**: Use shallow depths (depth 4-5) during development for fast iteration. Deep profiling (depth 6+) should be reserved for final validation, as it takes significantly longer. The `dev perft` command provides immediate feedback on performance changes, allowing you to iterate quickly and validate optimizations before investing time in comprehensive profiling.
 
 #### 2. Profile to Identify Bottlenecks
 
@@ -405,7 +409,7 @@ Prioritize optimizations that:
 **Critical:** Always verify correctness before measuring performance:
 ```bash
 cargo test  # Must pass before measuring
-chess count-positions --depth 5 | tail -n 1
+chess dev perft --depth 5 | tail -n 1
 ```
 
 Compare results to baseline and verify position counts match exactly.

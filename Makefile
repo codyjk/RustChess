@@ -1,4 +1,4 @@
-.PHONY: help setup toolchains install build dev test nextest perft deps modules typos bench fmt fmt-check clippy clean clean-cache watch play benchmark-alpha-beta profile lint pre-commit ci info
+.PHONY: help setup toolchains install build dev test nextest perft deps modules typos bench fmt fmt-check clippy clean clean-cache watch play search-bench profile lint pre-commit ci info
 
 # Build for the CPU of this machine. CI sets NATIVE_FLAGS to empty, because a cached
 # native binary can fail on a runner with a different CPU.
@@ -47,7 +47,7 @@ nextest: ## Run all tests with cargo-nextest (does not run doc tests)
 	cargo nextest run --workspace
 
 perft: ## Check the perft count at depth 5
-	@$(NATIVE_FLAGS) cargo run --release --quiet -- count-positions --depth 5 | tail -n 1 \
+	@$(NATIVE_FLAGS) cargo run --release --quiet -- dev perft --depth 5 | tail -n 1 \
 		| grep "total positions: $(PERFT_DEPTH_5)," \
 		|| (echo "perft failed: expected $(PERFT_DEPTH_5) positions at depth 5 (build error, panic, or wrong count)" >&2; exit 1)
 
@@ -92,11 +92,11 @@ watch: install ## Watch engine play itself
 play: install ## Play against engine
 	chess play --color white --depth 4
 
-benchmark-alpha-beta: install ## Run alpha-beta benchmark
-	chess benchmark-alpha-beta --depth 4
+search-bench: install ## Run the alpha-beta search benchmark
+	chess dev search-bench --depth 4
 
 profile: build ## Profile perft at depth 6 with samply (opens the Firefox Profiler)
-	samply record ./target/release/chess count-positions --depth 6
+	samply record ./target/release/chess dev perft --depth 6
 
 pre-commit: lint test ## Run pre-commit checks
 

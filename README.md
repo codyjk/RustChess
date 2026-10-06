@@ -17,46 +17,46 @@ Once installed, you can run the engine with `chess`, so long as you have the `ch
 
 ```console
 $ chess --help
-chess 1.0.0
 A classical chess engine implemented in Rust ♛
 
-USAGE:
-    chess <SUBCOMMAND>
+Usage: chess <COMMAND>
 
-FLAGS:
-    -h, --help       Prints help information
-    -V, --version    Prints version information
+Commands:
+  play       Play a game against the computer
+  watch      Watch the computer play against itself
+  pvp        Play a game against another human on this computer
+  best-move  Print the best move for a position, in algebraic notation
+  uci        Start UCI (Universal Chess Interface) mode for chess GUIs
+  dev        Developer tools: perft, search benchmark, Elo estimate, and puzzles
+  help       Print this message or the help of the given subcommand(s)
 
-SUBCOMMANDS:
-    benchmark-alpha-beta       Run a quick alpha-beta performance benchmark on a curated set of positions. Reports
-                               nodes/sec, transposition table hit rate, and other metrics for fast iteration. Use
-                               `--depth` (default: 4) and `--parallel` flag to test different configurations.
-    calculate-best-move        Use the chess engine to determine the best move from a given position, provided in
-                               FEN notation with `--fen` (required). You can optionally specify the depth of the
-                               search with the `--depth` arg (default: 4).
-    count-positions            Count the number of possible positions for a given `--depth` (default: 4), and
-                               reports the time it took to do so. By default, this searches all possible positions.
-                               The routine can be run with alpha-beta pruning by selecting `--strategy alpha-beta`.
-    determine-stockfish-elo    Determine the ELO rating of the engine at a given `--depth` (default: 4) and
-                               `--starting-elo` (default: 1000). The engine will increment the Stockfish ELO until
-                               it plateaus at a 50% win rate, at which point the rating is reported.
-    help                       Prints this message or the help of the given subcommand(s)
-    play                       Play a game against the computer, which will search for the best move using alpha-
-                               beta pruning at the given `--depth` (default: 4). Your starting color will be
-                               chosen at random unless you specify with `--color`. The initial position can be
-                               specified using FEN notation with `--fen` (default: starting position).
-    pvp                        Play a game against another human on this local machine. The initial position can be
-                               specified using FEN notation with `--fen` (default: starting position).
-    solve-puzzles              Run the puzzle suite (tactical, strategic, deep positional) and report solve rates.
-                               Use `--tier 1|2|3` to run a single tier.
-    uci                        Start UCI (Universal Chess Interface) mode for integration with external chess GUIs
-                               like Arena, cutechess-cli, or lichess. Reads UCI commands from stdin and responds on
-                               stdout.
-    watch                      Watch the computer play against itself at the given `--depth` (default: 4). The
-                               initial position can be specified using FEN notation with `--fen` (default: starting
-                               position).
-
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
 ```
+
+The `dev` command groups the developer tools:
+
+```console
+$ chess dev --help
+Developer tools: perft, search benchmark, Elo estimate, and puzzles
+
+Usage: chess dev <COMMAND>
+
+Commands:
+  perft         Count the positions at a depth (perft), and report the time
+  search-bench  Run a quick alpha-beta search benchmark on a set of positions
+  elo           Estimate the Elo rating of the engine with games against Stockfish
+  puzzles       Run the puzzle suite and report the solve rates
+  help          Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+```
+
+Each command has its own help, for example `chess play --help`. The help shows the default value of each option.
+
+The old command names (`calculate-best-move`, `count-positions`, `benchmark-alpha-beta`, `determine-stockfish-elo`, `solve-puzzles`) still work, but the help does not show them.
 
 ### Starting from a custom position
 
@@ -76,7 +76,7 @@ The `--fen` parameter is available for the `play`, `pvp`, and `watch` commands. 
 There is also the option to calculate the best move from a given position. For example:
 
 ```console
-$ chess calculate-best-move --fen "1Q6/8/8/8/8/k1K5/8/8 w - - 0 1"
+$ chess best-move --fen "1Q6/8/8/8/8/k1K5/8/8 w - - 0 1"
 Qb3#
 ```
 
@@ -119,7 +119,7 @@ Colors are specified as RGB values (0-255). If the file is missing or invalid, d
 On an M1 MacBook Pro, the engine achieves approximately 264 million positions per second in pure depth-first search.
 
 ```console
-$ chess count-positions --depth 6
+$ chess dev perft --depth 6
 depth: 1, positions: 420, positions per second: 665610.1426307448
 depth: 2, positions: 9322, positions per second: 42958525.34562212
 depth: 3, positions: 206579, positions per second: 81234368.85568225
@@ -136,10 +136,10 @@ This is a pure depth-first search of all possible positions - no pruning is appl
 
 [Alpha-beta pruning](https://en.wikipedia.org/wiki/Alpha–beta_pruning), which incorporates the engine's scoring heuristic to prune branches of the search tree, is used to search for the "best" move in actual gameplay. The engine reaches **depth 10 in under 1 second** from the starting position thanks to aggressive pruning and search optimizations.
 
-For gameplay performance on curated positions, use the `benchmark-alpha-beta` subcommand:
+For gameplay performance on curated positions, use the `dev search-bench` command:
 
 ```console
-$ chess benchmark-alpha-beta --depth 6
+$ chess dev search-bench --depth 6
 ======================================================================
 Alpha-Beta Performance Benchmark (depth: 6, parallel: false)
 ======================================================================
@@ -157,10 +157,10 @@ At depth 10 from the starting position, the engine searches ~690K nodes in 0.57s
 
 ### Gameplay
 
-To measure the engine's performance in actual gameplay, use the `determine-stockfish-elo` subcommand. This will increment the Stockfish ELO until it plateaus at a 50% win rate, at which point the rating is reported.
+To measure the engine's performance in actual gameplay, use the `dev elo` command. After each set of games, the Stockfish Elo goes up or down by 25, until the engine scores about 50%. Then the command reports the rating.
 
 ```sh
-chess determine-stockfish-elo --depth 6 --starting-elo 2000
+chess dev elo --depth 6 --starting-elo 2000
 ```
 
 At alpha-beta search depth 6, you can observe the engine winning against Stockfish playing at a 2000 ELO.
@@ -202,6 +202,7 @@ RustChess/
     ├── book/             # Opening book lookup
     ├── input_handler/    # Move input parsing
     ├── cli/              # Command-line interface
+    ├── tools/            # Developer tools (perft, benchmarks, Elo, puzzles)
     ├── uci/              # UCI protocol implementation
     ├── tui/              # Terminal user interface
     └── diagnostics/      # Memory profiling and diagnostics
@@ -224,7 +225,8 @@ RustChess/
   * [`game`](./src/game/mod.rs) - Game loop and engine coordination, with separate `InputSource` and `GameRenderer` traits for modularity
   * [`book`](./src/book/mod.rs) - Opening book lookup for move suggestions
   * [`input_handler`](./src/input_handler/mod.rs) - Move input parsing (coordinate and algebraic notation)
-  * [`cli`](./src/cli/mod.rs) - Command-line interface with subcommands
+  * [`cli`](./src/cli/mod.rs) - Command-line interface (clap 4)
+  * [`tools`](./src/tools/mod.rs) - Developer tools that the `chess dev` commands run
   * [`uci`](./src/uci/mod.rs) - UCI protocol implementation for GUI integration
   * [`tui`](./src/tui/mod.rs) - Terminal user interface with ratatui
   * [`diagnostics`](./src/diagnostics/mod.rs) - Memory profiling and performance diagnostics

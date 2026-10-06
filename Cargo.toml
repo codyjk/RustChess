@@ -36,7 +36,8 @@ instrumentation = ["tracing", "tracing-subscriber"]
 [dependencies]
 regex = { version = "1.5", default-features = false, features = ["std", "unicode", "unicode-case"] }
 thiserror = "1.0"
-structopt = { version = "0.3", default-features = false }
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
 fastrand = "2"
 rustc-hash = "1.1.0"
 log = "0.4.14"

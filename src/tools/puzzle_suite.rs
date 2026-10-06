@@ -1,5 +1,5 @@
 //! Puzzle suite for measuring engine move-quality across tactical, strategic,
-//! and deep positional categories. Run via `chess solve-puzzles`.
+//! and deep positional categories. Run it with `chess dev puzzles`.
 
 use std::str::FromStr;
 use std::time::Instant;

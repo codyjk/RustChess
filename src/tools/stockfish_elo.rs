@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use anyhow::Context;
 use common::bitboard::*;
 use crossterm::{cursor, execute, terminal};
 use ratatui::Terminal;
@@ -11,11 +12,11 @@ use ratatui::backend::CrosstermBackend;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::widgets::{Block, Borders, Paragraph};
 
+use super::stockfish_interface::Stockfish;
 use crate::board::Board;
 use crate::board::color::Color;
 use crate::board::piece::Piece;
 use crate::game::engine::{Engine, EngineConfig};
-use crate::game::stockfish_interface::Stockfish;
 use crate::move_generator::GameEnding;
 use crate::tui::Theme;
 use crate::tui::board_widget::BoardWidget;
@@ -23,25 +24,27 @@ use crate::tui::board_widget::BoardWidget;
 const GAMES_PER_ELO: usize = 10;
 const ELO_INCREMENT: u32 = 25;
 
-pub fn determine_stockfish_elo(depth: u8, starting_elo: u32, no_tui: bool, time_limit_ms: u64) {
-    let mut stockfish = match Stockfish::new() {
-        Ok(sf) => sf,
-        Err(_) => {
-            eprintln!("Error: Stockfish not found. Please ensure it's installed and in your PATH.");
-            return;
-        }
-    };
+/// Estimates the Elo rating of the engine with games against Stockfish.
+///
+/// After each set of games, the Stockfish Elo goes up or down by `ELO_INCREMENT`, until the
+/// engine scores about 50%.
+///
+/// # Errors
+///
+/// Returns an error if Stockfish is not installed, or if the terminal UI cannot start.
+pub fn determine_stockfish_elo(
+    depth: u8,
+    starting_elo: u32,
+    no_tui: bool,
+    time_limit_ms: u64,
+) -> anyhow::Result<()> {
+    let mut stockfish = Stockfish::new()
+        .context("Stockfish not found. Install Stockfish and add it to your PATH")?;
 
     let mut renderer: Box<dyn EloRenderer> = if no_tui {
         Box::new(HeadlessRenderer)
     } else {
-        match EloTui::new() {
-            Ok(tui) => Box::new(tui),
-            Err(e) => {
-                eprintln!("Failed to initialize TUI: {e}");
-                return;
-            }
-        }
+        Box::new(EloTui::new().context("failed to start the terminal UI")?)
     };
 
     let min_elo = stockfish.min_elo();
@@ -93,7 +96,7 @@ pub fn determine_stockfish_elo(depth: u8, starting_elo: u32, no_tui: bool, time_
                         stockfish_total_time,
                     };
                     renderer.render_final(&final_stats).ok();
-                    return;
+                    return Ok(());
                 }
             }
             level_games += 1;
@@ -109,7 +112,7 @@ pub fn determine_stockfish_elo(depth: u8, starting_elo: u32, no_tui: bool, time_
                     stockfish_total_time,
                 };
                 renderer.render_final(&final_stats).ok();
-                return;
+                return Ok(());
             }
         }
 
@@ -129,7 +132,7 @@ pub fn determine_stockfish_elo(depth: u8, starting_elo: u32, no_tui: bool, time_
                 stockfish_total_time,
             };
             renderer.render_final(&final_stats).ok();
-            return;
+            return Ok(());
         } else {
             current_elo = current_elo.saturating_sub(ELO_INCREMENT).max(min_elo);
         }

@@ -9,5 +9,6 @@ pub mod game;
 pub mod input_handler;
 pub mod move_generator;
 pub mod prelude;
+pub mod tools;
 pub mod tui;
 pub mod uci;

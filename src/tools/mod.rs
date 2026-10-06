@@ -1,0 +1,9 @@
+//! Developer tools: perft, search benchmark, Stockfish Elo estimate, and puzzle suite.
+//!
+//! The `chess dev` subcommands run these tools.
+
+pub mod alpha_beta_benchmark;
+pub mod position_counter;
+pub mod puzzle_suite;
+pub mod stockfish_elo;
+mod stockfish_interface;

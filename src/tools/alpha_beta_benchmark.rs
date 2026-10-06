@@ -277,7 +277,15 @@ pub fn list_positions() {
 /// The filter can be:
 /// - An index (e.g., "0", "3")
 /// - A name substring (case-insensitive, e.g., "endgame", "sicilian")
-pub fn run_alpha_beta_benchmark(depth: u8, parallel: bool, position_filter: Option<String>) {
+///
+/// # Errors
+///
+/// Returns an error if `position_filter` matches no benchmark position.
+pub fn run_alpha_beta_benchmark(
+    depth: u8,
+    parallel: bool,
+    position_filter: Option<String>,
+) -> anyhow::Result<()> {
     MemoryProfiler::reset();
 
     // Filter positions if requested
@@ -287,14 +295,12 @@ pub fn run_alpha_beta_benchmark(depth: u8, parallel: bool, position_filter: Opti
             if index < BENCHMARK_POSITIONS.len() {
                 vec![&BENCHMARK_POSITIONS[index]]
             } else {
-                eprintln!(
-                    "Error: Position index {} is out of range (0-{})",
-                    index,
+                eprintln!("Available positions:");
+                list_positions();
+                anyhow::bail!(
+                    "position index {index} is out of range (0-{})",
                     BENCHMARK_POSITIONS.len() - 1
                 );
-                eprintln!("\nAvailable positions:");
-                list_positions();
-                return;
             }
         } else {
             // Filter by name substring (case-insensitive)
@@ -305,10 +311,9 @@ pub fn run_alpha_beta_benchmark(depth: u8, parallel: bool, position_filter: Opti
                 .collect();
 
             if filtered.is_empty() {
-                eprintln!("Error: No positions match filter '{filter}'");
-                eprintln!("\nAvailable positions:");
+                eprintln!("Available positions:");
                 list_positions();
-                return;
+                anyhow::bail!("no positions match the filter '{filter}'");
             }
             filtered
         }
@@ -418,4 +423,5 @@ pub fn run_alpha_beta_benchmark(depth: u8, parallel: bool, position_filter: Opti
     summary.print(depth, parallel);
 
     MemoryProfiler::print_stats();
+    Ok(())
 }
