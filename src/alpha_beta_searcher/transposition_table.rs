@@ -148,7 +148,7 @@ impl<M: Clone + Send + Sync> TranspositionTable<M> {
     }
 
     /// Probe TT and return both cutoff score (if applicable) and best move (if exists).
-    /// Returns (Some(score), best_move) if early cutoff possible, (None, best_move)
+    /// Returns `(Some(score), best_move)` if early cutoff possible, `(None, best_move)`
     /// otherwise.
     pub fn probe_with_move(
         &self,

@@ -1,3 +1,5 @@
+//! Runs Stockfish as a child process and talks to it with UCI.
+
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
 use std::time::Instant;
@@ -28,7 +30,7 @@ impl Stockfish {
         Ok(sf)
     }
 
-    /// Send "uci" and parse option lines to discover the minimum UCI_Elo.
+    /// Send "uci" and parse option lines to discover the minimum `UCI_Elo`.
     fn init(&mut self) -> Result<(), std::io::Error> {
         self.send_command("uci")?;
         loop {

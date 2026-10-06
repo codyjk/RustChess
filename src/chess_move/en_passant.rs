@@ -1,3 +1,5 @@
+//! En passant moves: apply and undo.
+
 use core::fmt;
 
 use common::bitboard::Square;
@@ -24,7 +26,7 @@ pub struct EnPassantChessMove {
     effect: Option<ChessMoveEffect>,
 }
 
-/// PartialEq, Ord, and PartialOrd ignore the `effect` field (see StandardChessMove).
+/// `PartialEq`, `Ord`, and `PartialOrd` ignore the `effect` field (see `StandardChessMove`).
 impl PartialEq for EnPassantChessMove {
     fn eq(&self, other: &Self) -> bool {
         self.from_square == other.from_square && self.to_square == other.to_square
@@ -83,6 +85,14 @@ impl EnPassantChessMove {
         captures.to_square()
     }
 
+    /// Moves the pawn and removes the captured pawn.
+    ///
+    /// # Errors
+    ///
+    /// Returns `BoardError::FromSquareIsEmptyMoveApplicationError` if the start square is empty,
+    /// and `BoardError::EnPassantNonPawnMoveApplicationError` if the piece is not a pawn. Returns
+    /// `BoardError::EnPassantDidNotResultInCaptureError` if the captured square is empty, and
+    /// `BoardError::SquareOccupiedBoardPutError` if the target square is not empty.
     #[must_use = "move application may fail"]
     #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
     pub fn apply(&self, board: &mut Board) -> Result<(), BoardError> {
@@ -117,6 +127,17 @@ impl EnPassantChessMove {
         Ok(())
     }
 
+    /// Moves the pawn back and puts the captured pawn back.
+    ///
+    /// # Errors
+    ///
+    /// Returns `BoardError::ToSquareIsEmptyMoveUndoError` if the target square is empty, and
+    /// `BoardError::EnPassantNonPawnMoveUndoError` if the piece is not a pawn. Returns
+    /// `BoardError::SquareOccupiedBoardPutError` if the captured square is not empty.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the start square is not empty.
     #[must_use = "move undo may fail"]
     #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
     pub fn undo(&self, board: &mut Board) -> Result<(), BoardError> {

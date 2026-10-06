@@ -1,3 +1,6 @@
+//! The `MoveInfo` type: the move state (en passant target, castling rights, and clocks) that undo
+//! restores.
+
 use common::bitboard::Square;
 
 use super::castle_rights::CastleRights;

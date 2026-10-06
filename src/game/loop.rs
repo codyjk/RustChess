@@ -14,7 +14,8 @@
 //!
 //! The loop uses a simple state machine with two states:
 //! - **Playing**: Game is actively being played; accepts move inputs from the input source
-//! - **GameEnded**: Game has ended (checkmate/stalemate/draw); accepts restart/switch/exit commands from stdin
+//! - **`GameEnded`**: Game has ended (checkmate/stalemate/draw); accepts restart/switch/exit
+//!   commands from stdin
 //!
 //! State transitions occur when:
 //! - `Playing` → `GameEnded`: When `engine.check_game_over()` returns a result
@@ -26,13 +27,16 @@
 //! - **Game moves**: `Coordinate`, `Algebraic`, `UseEngine` → executed during `Playing` state
 //! - **Control commands**: `StartOver`, `Exit`, `SwitchGameMode` → handled in `GameEnded` state
 //!
-//! Commands are mapped to `GameAction` results which indicate loop-level actions (restart, switch mode, exit).
+//! Commands are mapped to `GameAction` results which indicate loop-level actions (restart, switch
+//! mode, exit).
 //!
 //! ## Input Sources
 //!
 //! Input handling varies by state:
-//! - **Playing**: Uses the `InputSource` trait (e.g., `ConditionalInput`, `EngineInput`, `HumanInput`)
-//! - **GameEnded**: Always reads from stdin to allow mode switching in all scenarios (including watch mode)
+//! - **Playing**: Uses the `InputSource` trait (e.g., `ConditionalInput`, `EngineInput`,
+//!   `HumanInput`)
+//! - **`GameEnded`**: Always reads from stdin to allow mode switching in all scenarios (including
+//!   watch mode)
 
 use crossterm::event::{self, Event, KeyCode, KeyModifiers};
 

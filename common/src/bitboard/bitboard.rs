@@ -1,3 +1,5 @@
+//! The `Bitboard` type: a set of squares in a 64-bit integer, with bitwise operators.
+
 use core::fmt;
 use std::fmt::{Display, Formatter};
 use std::ops::{
@@ -7,13 +9,11 @@ use std::ops::{
 
 use crate::bitboard::square::Square;
 
-/// Represents a chess board as a 64-bit integer. In practice, there will be
-/// one bitboard for each player's piece type (e.g. white pawns, black knights).
-/// Additionally, bitboards are used throughout the application to represent
-/// occupied squares, attack maps, and individual squares.
-/// By representing the board as a single 64-bit integer, we can take advantage
-/// of the CPU's bitwise operations to quickly calculate moves, attacks, and other
-/// board state changes.
+/// A set of squares, stored as a 64-bit integer with one bit for each square.
+///
+/// The board has one bitboard for each piece type of each player, for example white pawns.
+/// Bitboards also hold occupied squares, attack maps, and single squares. CPU bitwise
+/// operations on bitboards calculate moves, attacks, and board changes quickly.
 #[derive(Clone, Copy, PartialEq, Debug, PartialOrd, Eq, Ord, Hash)]
 pub struct Bitboard(pub u64);
 

@@ -59,6 +59,11 @@ impl Book {
         }
     }
 
+    /// Adds an opening line to the book. The last move of the line gets the name of the line.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a move in the line has a square name that is not valid.
     pub fn add_line(&mut self, line: OpeningLine) {
         let moves = line.moves.split(' ');
         let moves_count = moves.clone().count();
@@ -90,16 +95,17 @@ impl Book {
         }
     }
 
+    /// Returns the book moves that can follow `line`. Each move has the name of the opening
+    /// line that it completes, if there is one. Returns an empty list if `line` is not in the
+    /// book.
     pub fn get_next_moves(&self, line: Vec<BookMove>) -> Vec<(BookMove, Option<String>)> {
         let mut curr_node = &self.root;
 
         for book_move in line {
-            let next = curr_node.lines.get(&book_move);
-            if next.is_none() {
+            let Some(next) = curr_node.lines.get(&book_move) else {
                 return vec![];
-            }
-
-            curr_node = next.expect("next should exist after is_none check");
+            };
+            curr_node = next;
         }
 
         curr_node

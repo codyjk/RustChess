@@ -281,6 +281,11 @@ pub fn list_positions() {
 /// # Errors
 ///
 /// Returns an error if `position_filter` matches no benchmark position.
+///
+/// # Panics
+///
+/// Panics if `depth` is 0, or if the search finds no move in a benchmark position. Each benchmark
+/// position has legal moves.
 pub fn run_alpha_beta_benchmark(
     depth: u8,
     parallel: bool,

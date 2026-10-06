@@ -1,3 +1,8 @@
+//! Counts the positions that move generation reaches at each depth, and reports the speed.
+//!
+//! The count at each depth is the sum of the legal moves at plies 1 to `depth + 1`. This is
+//! not standard perft, which counts only the last ply.
+
 use std::str::FromStr;
 use std::time::{Duration, SystemTime};
 
@@ -25,6 +30,12 @@ impl FromStr for CountPositionsStrategy {
     }
 }
 
+/// Counts the positions at each depth up to `depth`, and prints the counts and the speed.
+///
+/// # Panics
+///
+/// Panics if the alpha-beta search fails on the start position, or if the system clock moves
+/// backward.
 pub fn run_count_positions(depth: u8, strategy: CountPositionsStrategy) {
     MemoryProfiler::reset();
 

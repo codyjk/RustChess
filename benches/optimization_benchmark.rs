@@ -1,8 +1,6 @@
-// benches/optimization_benchmark.rs
-//
-// Benchmark suite specifically for measuring alpha-beta search optimizations.
-// Uses depth 3 for fast iteration during development while still providing
-// meaningful performance comparisons.
+//! Criterion benchmark of the alpha-beta search optimizations.
+//!
+//! It searches at depth 3, so that it runs fast during development.
 
 use chess::alpha_beta_searcher::SearchContext;
 use chess::board::Board;

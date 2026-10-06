@@ -46,6 +46,8 @@ jobs:
           sudo tar -xzf /tmp/vale.tar.gz -C /usr/local/bin vale
       - name: Lint
         run: make lint
+      - name: API docs
+        run: make rustdoc
       - name: Docs
         run: make docs
       - name: Dependencies

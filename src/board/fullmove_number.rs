@@ -1,3 +1,5 @@
+//! The `FullmoveNumber` type: the move number in FEN.
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FullmoveNumber(u8);
 

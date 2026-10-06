@@ -12,14 +12,15 @@ make dev              # Fast dev build (unoptimized)
 make test             # Run all tests (cargo test)
 make bench            # Run benchmarks (cargo bench)
 make fmt              # nightly rustfmt (groups imports) + taplo
-make lint             # rustfmt + taplo checks, clippy (workspace, default and all features), typos, em dash check, orphan check
-make modules          # Find .rs files that no module declares
+make lint             # rustfmt + taplo checks, clippy (workspace, default and all features), typos, em dash check, orphan and module doc checks
+make modules          # Find .rs files that no module declares, or that have no //! doc
+make rustdoc          # Build the API docs; fail on rustdoc warnings
 make docs             # markdownlint + Vale (no em dashes) + local link check on the .md files
 make links            # Check all links in the docs, including external links
 make perft            # Perft depth 5 must equal 129421093
 make deps             # cargo machete (unused deps) + cargo deny (advisories, bans, licenses, sources); needs network
 make pre-commit       # lint + test
-make ci               # lint + docs + deps + test + perft (the same checks as GitHub Actions)
+make ci               # lint + rustdoc + docs + deps + test + perft (the same checks as GitHub Actions)
 make profile          # samply CPU profile of perft depth 6
 ```
 
@@ -65,8 +66,9 @@ Three-layer design separating generic search from chess-specific logic:
 - **Import order**: 3 groups with a blank line between them: std, then external crates, then local imports (`self::`, `super::`, `crate::` in one group). `make fmt` applies it with nightly rustfmt, and `make lint` checks it.
 - **Lints**: `[workspace.lints]` in the root `Cargo.toml` adds extra rustc and clippy lints for all 3 packages. Do not use a self-named module file (`foo.rs` next to `foo/`); use `foo/mod.rs`.
 - **Module structure**: `mod.rs` files contain only declarations/re-exports, no implementation
-- **Module docstrings**: `//!` comment required at top of all module and implementation files
-- **Max line width**: 100 characters
+- **Module docstrings**: every `.rs` file starts with a `//!` doc comment. `make modules` checks it.
+- **Doc sections**: a public function that returns `Result` needs a `# Errors` section, and one that can panic needs a `# Panics` section (clippy `missing_errors_doc`, `missing_panics_doc`). Put code names in backticks (clippy `doc_markdown`).
+- **Max line width**: 100 characters. `make fmt` also wraps comments at 100 columns.
 - **Edition**: 2024 (all 3 packages; `rustfmt.toml` uses the same edition)
 - **Pre-commit hook**: `.githooks/pre-commit` runs `make lint`. `make setup` installs it.
 

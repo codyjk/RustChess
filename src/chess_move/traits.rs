@@ -1,3 +1,5 @@
+//! The `ChessMoveType` trait that each move type implements.
+
 use common::bitboard::Square;
 
 use super::chess_move_effect::ChessMoveEffect;
@@ -6,7 +8,7 @@ use crate::board::error::BoardError;
 
 /// Trait defining the common interface for all chess move types.
 ///
-/// All chess move variants (Standard, PawnPromotion, EnPassant, Castle)
+/// All chess move variants (`Standard`, `PawnPromotion`, `EnPassant`, `Castle`)
 /// implement this trait, providing a consistent interface for:
 /// - Accessing source and destination squares
 /// - Managing move effects (check, checkmate)
@@ -29,11 +31,25 @@ pub trait ChessMoveType {
     ///
     /// This modifies the board state to reflect the move being made,
     /// including updating piece positions, clocks, castling rights, etc.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `BoardError` if the board does not match the move, for example if the start square
+    /// is empty.
     fn apply(&self, board: &mut Board) -> Result<(), BoardError>;
 
     /// Undoes this move on the given board.
     ///
     /// This reverts the board state to before the move was made.
     /// Must be called with the same board state that resulted from `apply`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `BoardError` if the board does not match the move, for example if the target
+    /// square is empty.
+    ///
+    /// # Panics
+    ///
+    /// The implementations can panic if the start square is not empty.
     fn undo(&self, board: &mut Board) -> Result<(), BoardError>;
 }

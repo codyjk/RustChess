@@ -1,3 +1,5 @@
+//! Algebraic notation for chess moves, for example `Nf3` and `exd5`.
+
 use common::bitboard::{C1, C8, E1, E8, G1, G8, Square};
 
 use super::castle::CastleChessMove;
@@ -18,10 +20,16 @@ const PROMOTION_CHAR: &str = "=";
 const EMPTY_STRING: &str = "";
 
 /// For a given board state, this function lists all candidate moves with their algebraic notation.
+///
 /// By enumerating the entire list of moves and their notations, we can avoid
 /// needing functions like `to_algebraic_notation` and `from_algebraic_notation`,
 /// as the callsite has the complete list of moves and their notations fully described.
-/// See: https://www.chessprogramming.org/Algebraic_Notation
+/// See: <https://www.chessprogramming.org/Algebraic_Notation>
+///
+/// # Panics
+///
+/// Panics if the start square of a generated move is empty. The move generator does not return
+/// such moves.
 pub fn enumerate_candidate_moves_with_algebraic_notation(
     board: &mut Board,
     current_player_color: Color,

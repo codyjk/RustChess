@@ -55,8 +55,11 @@ make lint
 # Check perft at depth 5 (move generation correctness)
 make perft
 
-# Check for source files that no module declares
+# Check for source files that no module declares, or that have no //! doc
 make modules
+
+# Build the API docs and fail on rustdoc warnings
+make rustdoc
 
 # Check dependencies: unused crates (cargo-machete), and advisories, bans,
 # licenses, and sources (cargo-deny, configured in deny.toml).
@@ -66,7 +69,7 @@ make deps
 # Lint the Markdown docs: markdownlint, Vale, and local links
 make docs
 
-# Run the same checks as CI (lint, docs, deps, test, perft)
+# Run the same checks as CI (lint, rustdoc, docs, deps, test, perft)
 make ci
 
 # Profile perft at depth 6 with samply
@@ -245,11 +248,12 @@ The codebase follows idiomatic Rust module organization practices:
 
 - **`mod.rs` files**: Only module declarations and re-exports, no implementation
 - **Implementation files**: Dedicated `.rs` files (e.g., `board/board.rs`, not in `mod.rs`)
-- **Module docstrings**: Required `//!` comment at top of all module and implementation files
+- **Module docstrings**: Required `//!` comment at top of all module and implementation files. `make modules` checks it.
+- **Doc sections**: A public function that returns `Result` needs a `# Errors` section. A public function that can panic needs a `# Panics` section. Clippy checks both.
 
 ### Import Organization
 
-All imports follow this ordering standard. `make fmt` applies it, and `make lint` checks it. Both use nightly rustfmt with `group_imports = "StdExternalCrate"` and `imports_granularity = "Module"`:
+All imports follow this ordering standard. `make fmt` applies it, and `make lint` checks it. Both use nightly rustfmt with `group_imports = "StdExternalCrate"` and `imports_granularity = "Module"`. Nightly rustfmt also wraps comments at 100 columns:
 
 1. Standard library (`std::`, `core::`, `alloc::`)
 2. External crates (for example `common`, `rayon`, `smallvec`)
@@ -280,6 +284,7 @@ The hook is `.githooks/pre-commit`. `make setup` installs it. It runs `make lint
 - `cargo clippy --workspace ... -D warnings` - Enforce zero warnings in all packages, including tests, with default features and with all features. `[workspace.lints]` in the root `Cargo.toml` sets the extra lints.
 - `typos` - Check spelling (configured in `_typos.toml`)
 - `scripts/check-orphans.sh` - Find source files that no module declares
+- `scripts/check-module-docs.sh` - Check that each source file starts with a `//!` doc
 
 If a check fails, git rejects the commit. Fix the issues, then commit again.
 
@@ -287,7 +292,7 @@ The hook checks the working tree, not only the staged changes.
 
 ### Continuous Integration
 
-GitHub Actions runs `.github/workflows/ci.yml` on each push to `main` and on each pull request. It runs `make lint`, `make docs`, `make deps`, `make test`, and `make perft` with the pinned toolchain.
+GitHub Actions runs `.github/workflows/ci.yml` on each push to `main` and on each pull request. It runs `make lint`, `make rustdoc`, `make docs`, `make deps`, `make test`, and `make perft` with the pinned toolchain.
 
 ### Code Quality Enforcement
 

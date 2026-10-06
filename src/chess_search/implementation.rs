@@ -182,6 +182,11 @@ impl Evaluator<Board> for ChessEvaluator {
 }
 
 /// Searches for the best chess move from the given position.
+///
+/// # Errors
+///
+/// Returns a `SearchError` if the search depth is 0, if the side to move has no legal moves, or if
+/// the search stops before it completes depth 1.
 #[must_use = "search returns the best move found"]
 pub fn search_best_move(
     context: &mut SearchContext<ChessMove>,
@@ -191,6 +196,11 @@ pub fn search_best_move(
 }
 
 /// Searches for the best chess move, with game position history for repetition detection.
+///
+/// # Errors
+///
+/// Returns a `SearchError` if the search depth is 0, if the side to move has no legal moves, or if
+/// the search stops before it completes depth 1.
 #[must_use = "search returns the best move found"]
 pub fn search_best_move_with_history(
     context: &mut SearchContext<ChessMove>,

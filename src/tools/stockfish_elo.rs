@@ -1,3 +1,5 @@
+//! Estimates the Elo rating of the engine with games against Stockfish.
+
 use std::fmt::Write;
 use std::io;
 use std::sync::Arc;
@@ -32,6 +34,11 @@ const ELO_INCREMENT: u32 = 25;
 /// # Errors
 ///
 /// Returns an error if Stockfish is not installed, or if the terminal UI cannot start.
+///
+/// # Panics
+///
+/// Panics if the engine cannot send the Elo setting to Stockfish or read its reply, for example
+/// if Stockfish stopped.
 pub fn determine_stockfish_elo(
     depth: u8,
     starting_elo: u32,

@@ -41,6 +41,7 @@ pub fn player_is_in_checkmate(
 }
 
 /// Returns the game ending state if the game has ended, otherwise returns None.
+///
 /// `position_history` is used for threefold repetition detection when called from
 /// the game loop (pass `&[]` during search where game history is unavailable).
 #[inline(always)]

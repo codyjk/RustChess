@@ -57,6 +57,12 @@ impl FromStr for MoveInput {
 
 /// Parse chess move input (coordinates, algebraic notation, or "use engine")
 /// Used during gameplay when entering moves
+///
+/// # Errors
+///
+/// Returns `InputError::IOError` if a terminal event cannot be read or stdout cannot be flushed.
+/// Returns `InputError::UserExit` if the user presses Ctrl-C, and `InputError::InvalidInput` if the
+/// text is not a valid move format.
 pub fn parse_move_input() -> Result<MoveInput, InputError> {
     use std::io::Write;
 

@@ -1,3 +1,5 @@
+//! The `PositionInfo` type: the Zobrist hash of the position, updated after each change.
+
 use common::bitboard::Square;
 
 use super::color::Color;
@@ -12,7 +14,7 @@ use generated::*;
 
 /// Stores information about state changes related to the current (and previous) positions.
 /// Holds the logic for incrementally updating the hash of the current position using
-/// Zobrist hashing: https://www.chessprogramming.org/Zobrist_Hashing
+/// Zobrist hashing: <https://www.chessprogramming.org/Zobrist_Hashing>
 #[derive(Clone, Default)]
 pub(super) struct PositionInfo {
     current_position_hash: u64,

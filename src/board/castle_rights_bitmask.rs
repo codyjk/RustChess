@@ -1,3 +1,5 @@
+//! Bitmask constants for each castling right.
+
 pub type CastleRightsBitmask = u8;
 pub const WHITE_KINGSIDE_RIGHTS: CastleRightsBitmask = 0b1000;
 pub const BLACK_KINGSIDE_RIGHTS: CastleRightsBitmask = 0b0100;

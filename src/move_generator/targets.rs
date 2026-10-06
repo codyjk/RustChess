@@ -4,7 +4,7 @@
 //! - Iterate only occupied squares instead of all 64 squares for better cache locality
 //! - Bitboard shifts for pawn moves instead of index arithmetic
 //! - Magic table lookups with `#[inline]` attributes for better inlining
-//! - Direct bitboard accumulation for attack targets without intermediate SmallVec allocations
+//! - Direct bitboard accumulation for attack targets without intermediate `SmallVec` allocations
 //! - Simplified bit operations (AND-NOT instead of XOR combinations)
 //! - Batch processing of pawn attacks using parallel bitboard operations
 
@@ -21,7 +21,7 @@ use crate::board::piece::Piece;
 /// A `PieceTarget` is a tuple of a piece's square and the squares it can move to.
 pub type PieceTarget = (Square, Bitboard); // (piece_square, targets)
 
-/// A list of PieceTargets that is optimized for small sizes.
+/// A list of `PieceTarget` values that is optimized for small sizes.
 /// Similar to `ChessMoveList`, see the documentation for reasoning around performance.
 pub type PieceTargetList = SmallVec<[PieceTarget; 16]>;
 
@@ -97,9 +97,11 @@ impl CheckInfo {
     }
 }
 
-/// The `Targets` struct is responsible for generating move and attack targets for each piece on the board.
-/// It uses precomputed tables for the knight and king pieces, and generates targets for sliding pieces
-/// (rooks, bishops, queens) using magic bitboards.
+/// The `Targets` struct is responsible for generating move and attack targets for each piece on the
+/// board.
+///
+/// It uses precomputed tables for the knight and king pieces, and generates targets for sliding
+/// pieces (rooks, bishops, queens) using magic bitboards.
 #[derive(Clone)]
 pub struct Targets {
     kings: [Bitboard; 64],
@@ -123,6 +125,10 @@ impl Targets {
     // --- Public accessors for evaluation (mobility, king attack) ---
 
     /// Returns the attack bitboard for a knight or king on the given square.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `piece` is not a knight or a king.
     #[inline]
     pub fn piece_attacks(&self, square: Square, piece: Piece) -> Bitboard {
         match piece {

@@ -1,4 +1,5 @@
-// benches/alpha_beta_benchmark.rs
+//! Criterion benchmark of the alpha-beta search on a set of positions.
+
 use chess::alpha_beta_searcher::SearchContext;
 use chess::board::Board;
 use chess::board::castle_rights::CastleRights;

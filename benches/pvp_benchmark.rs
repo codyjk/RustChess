@@ -1,3 +1,5 @@
+//! Criterion benchmark of computer-versus-computer games. This benchmark does not compile now.
+
 use std::time::Duration;
 
 use chess::board::Board;

@@ -1,3 +1,5 @@
+//! The `Engine` type: the game state, the opening book, and the search, for one game.
+
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -20,8 +22,8 @@ use crate::move_generator::{self, GameEnding, MoveGenerator};
 
 /// Contempt factor magnitude in centipawns. The engine scores draws as slightly
 /// worse than neutral to prefer playing on. The sign is flipped based on the
-/// engine's color: White (maximizer) gets -CONTEMPT_VALUE, Black (minimizer)
-/// gets +CONTEMPT_VALUE, so draws are always unattractive to the searching side.
+/// engine's color: White (maximizer) gets `-CONTEMPT_VALUE`, Black (minimizer)
+/// gets `+CONTEMPT_VALUE`, so draws are always unattractive to the searching side.
 const CONTEMPT_VALUE: i16 = 25;
 
 /// Core engine state and configuration
@@ -145,6 +147,13 @@ impl Engine {
         &self.state.position_hashes
     }
 
+    /// Makes the legal move from `from` to `to`. Use `make_move_by_squares_with_promotion` to
+    /// select a promotion piece.
+    ///
+    /// # Errors
+    ///
+    /// Returns `EngineError::InvalidMove` if no legal move goes from `from` to `to`, and
+    /// `EngineError::BoardError` if the move cannot be applied.
     pub fn make_move_by_squares(
         &mut self,
         from: Square,
@@ -153,6 +162,13 @@ impl Engine {
         self.make_move_by_squares_with_promotion(from, to, None)
     }
 
+    /// Makes the legal move from `from` to `to`. For a pawn promotion, `promotion` selects the new
+    /// piece.
+    ///
+    /// # Errors
+    ///
+    /// Returns `EngineError::InvalidMove` if no legal move matches, and `EngineError::BoardError`
+    /// if the move cannot be applied.
     pub fn make_move_by_squares_with_promotion(
         &mut self,
         from: Square,
@@ -181,6 +197,12 @@ impl Engine {
         Ok(chess_move)
     }
 
+    /// Makes the legal move with the given algebraic notation, for example `Nf3`.
+    ///
+    /// # Errors
+    ///
+    /// Returns `EngineError::InvalidMove` if no legal move has this notation, and
+    /// `EngineError::BoardError` if the move cannot be applied.
     pub fn make_move_algebraic(&mut self, algebraic: String) -> Result<ChessMove, EngineError> {
         let valid_moves = self.get_valid_moves();
         let (chess_move, notation) = valid_moves
@@ -193,6 +215,17 @@ impl Engine {
         Ok(chess_move)
     }
 
+    /// Returns the best move for the side to move, but does not make it. The engine uses a book
+    /// move if one exists. If not, it searches.
+    ///
+    /// # Errors
+    ///
+    /// Returns `EngineError::SearchError` if the search fails, for example if there are no legal
+    /// moves or if the user presses Ctrl-C.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the search cannot apply or undo a generated move.
     pub fn get_best_move(&mut self) -> Result<ChessMove, EngineError> {
         // Try opening book first
         let book_move = self.get_book_move();
@@ -204,6 +237,16 @@ impl Engine {
         self.get_best_move_from_search()
     }
 
+    /// Finds the best move and makes it.
+    ///
+    /// # Errors
+    ///
+    /// Returns `EngineError::SearchError` if the search fails, and `EngineError::BoardError` if the
+    /// move cannot be applied.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the best move is not in the list of legal moves. That is a bug.
     pub fn make_best_move(&mut self) -> Result<ChessMove, EngineError> {
         let best_move = self.get_best_move()?;
 
@@ -223,6 +266,16 @@ impl Engine {
         Ok(best_move)
     }
 
+    /// Finds the best move in `time_limit` and makes it.
+    ///
+    /// # Errors
+    ///
+    /// Returns `EngineError::SearchError` if the search fails, and `EngineError::BoardError` if the
+    /// move cannot be applied.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the best move is not in the list of legal moves. That is a bug.
     pub fn make_best_move_with_time_limit(
         &mut self,
         time_limit: Duration,
@@ -288,6 +341,10 @@ impl Engine {
     }
 
     /// Apply a chess move without tracking notation or score (for internal use)
+    ///
+    /// # Errors
+    ///
+    /// Returns `EngineError::BoardError` if the move cannot be applied to the board.
     pub fn apply_chess_move(&mut self, chess_move: ChessMove) -> Result<(), EngineError> {
         chess_move
             .apply(&mut self.state.board)
@@ -305,6 +362,11 @@ impl Engine {
         Ok(())
     }
 
+    /// Applies a move, and records its notation and score in the move history.
+    ///
+    /// # Errors
+    ///
+    /// Returns `EngineError::BoardError` if the move cannot be applied to the board.
     pub fn apply_chess_move_with_notation(
         &mut self,
         chess_move: ChessMove,
@@ -341,6 +403,17 @@ impl Engine {
         Ok(())
     }
 
+    /// Makes the move that the player entered: coordinates, algebraic notation, or a request for
+    /// the engine move.
+    ///
+    /// # Errors
+    ///
+    /// Returns `EngineError::InvalidMove` if a square name is not valid or no legal move matches.
+    /// For an engine move, returns the errors of `make_best_move`.
+    ///
+    /// # Panics
+    ///
+    /// For an engine move, panics in the same cases as `make_best_move`.
     pub fn make_move_from_input(&mut self, input: MoveInput) -> Result<ChessMove, EngineError> {
         match input {
             MoveInput::Coordinate { from, to } => {
@@ -378,6 +451,17 @@ impl Engine {
             .find(|m| m.from_square() == from_square && m.to_square() == to_square)
     }
 
+    /// Returns the best move that the engine finds in `time_limit`, but does not make it. The
+    /// engine uses a book move if one exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns `EngineError::SearchError` if the search fails, for example if there are no legal
+    /// moves or if the user presses Ctrl-C.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the search cannot apply or undo a generated move.
     pub fn get_best_move_with_time_limit(
         &mut self,
         time_limit: Duration,
@@ -812,7 +896,7 @@ mod tests {
         );
     }
 
-    /// Reproduce desync: queen gives diagonal check but check_ray was
+    /// Reproduce desync: queen gives diagonal check but `check_ray` was
     /// computed using rook rays (queen is in both rook and bishop sets).
     /// Nc6 blocks the b5-e8 diagonal but was missing from legal moves.
     #[test]

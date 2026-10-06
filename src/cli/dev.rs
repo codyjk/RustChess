@@ -9,7 +9,10 @@ use clap::Subcommand;
 
 #[derive(Subcommand)]
 pub(crate) enum DevCommand {
-    /// Count the positions at a depth (perft), and report the time.
+    /// Count the positions that move generation reaches, and report the time.
+    ///
+    /// The count at each depth is the sum of the legal moves at plies 1 to depth + 1, not
+    /// standard perft. The total at depth 5 checks move generation.
     ///
     /// Use `--strategy alpha-beta` to count only the positions that alpha-beta search visits.
     Perft(PerftArgs),

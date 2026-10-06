@@ -20,7 +20,8 @@
 #   use crate::chess_move::ChessMove;
 #
 # `make fmt` applies this order with the nightly-only options group_imports and
-# imports_granularity. The Makefile passes these options, so that stable rustfmt
+# imports_granularity. It also wraps comments at 100 columns (wrap_comments and
+# comment_width). The Makefile passes these options, so that stable rustfmt
 # does not warn about them. `make lint` checks the order.
 
 edition = "2024"

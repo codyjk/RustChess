@@ -1,3 +1,5 @@
+//! The `CastleRights` type: the castling rights of both players.
+
 use super::castle_rights_bitmask::CastleRightsBitmask;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

@@ -42,8 +42,14 @@ type FenResult<T> = Result<T, FenParseError>;
 pub const STARTING_POSITION_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 /// Parses a FEN (Forsyth–Edwards Notation) string into a Board.
+///
 /// FEN string contains 6 fields: piece placement, active color, castling rights,
 /// en passant target square, halfmove clock, and fullmove number.
+///
+/// # Errors
+///
+/// Returns a `FenParseError` if the string does not have exactly 6 fields, or if a field has a
+/// value that is not valid.
 pub fn parse_fen(fen: &str) -> FenResult<Board> {
     let fields = split_fen_fields(fen)?;
     let mut board = Board::new();

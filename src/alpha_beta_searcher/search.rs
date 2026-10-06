@@ -10,7 +10,7 @@
 //! # Optimizations
 //!
 //! ## Iterative Deepening
-//! Searches at increasing depths (1..target_depth), using results from shallower searches to
+//! Searches at increasing depths (`1..target_depth`), using results from shallower searches to
 //! improve move ordering at deeper levels. The best move from depth N-1 (stored in the
 //! transposition table) is prioritized at depth N, dramatically improving pruning efficiency.
 //!
@@ -566,7 +566,7 @@ where
 }
 
 /// Updates best score and move if new score is better.
-/// Returns true if best_score was updated.
+/// Returns true if `best_score` was updated.
 fn update_best<M: Clone>(
     score: i16,
     candidate_move: &M,
@@ -633,11 +633,17 @@ where
 /// searching at depths 1 through the target depth. Each iteration uses the best move from
 /// the previous depth (stored in the transposition table) to improve move ordering.
 ///
-/// # Returns
+/// Returns the best move found at the target depth.
 ///
-/// - `Ok(best_move)` - The best move found at the target depth
-/// - `Err(SearchError::DepthTooLow)` - If search depth is < 1
-/// - `Err(SearchError::NoAvailableMoves)` - If no legal moves available
+/// # Errors
+///
+/// Returns `SearchError::DepthTooLow` if the search depth is 0. Returns
+/// `SearchError::NoAvailableMoves` if the state has no legal moves, or if the search stops
+/// before it completes depth 1.
+///
+/// # Panics
+///
+/// Panics if a generated move cannot be applied or undone.
 ///
 /// # Examples
 ///
@@ -1021,14 +1027,14 @@ const MAX_QUIESCENCE_DEPTH: u8 = 8;
 /// middle of a tactical sequence.
 ///
 /// The search continues until reaching a "quiet" position where no tactical moves
-/// are available, or until MAX_QUIESCENCE_DEPTH is reached.
+/// are available, or until `MAX_QUIESCENCE_DEPTH` is reached.
 ///
 /// # Parameters
 ///
 /// - `alpha` - Lower bound of search window
 /// - `beta` - Upper bound of search window
 /// - `maximizing_player` - True if current player wants to maximize score
-/// - `qdepth` - Current quiescence depth (limited to MAX_QUIESCENCE_DEPTH)
+/// - `qdepth` - Current quiescence depth (limited to `MAX_QUIESCENCE_DEPTH`)
 ///
 /// # Returns
 ///
@@ -1127,7 +1133,8 @@ where
         // Delta pruning: skip moves that cannot possibly raise alpha
         // Only apply if max_gain is reasonable (not i16::MAX which means no pruning)
         if max_gain < i16::MAX {
-            // Even if we gain the maximum possible (e.g., capture queen), we still can't reach alpha
+            // Even if we gain the maximum possible (e.g., capture queen), we still can't reach
+            // alpha
             if let Some(optimistic_score) = stand_pat.checked_add(max_gain)
                 && optimistic_score < alpha
             {
@@ -1199,7 +1206,7 @@ where
 /// - **Check Extensions**: Extends depth by 1 when current player is in check
 /// - **Transposition Table Lookup**: Checks for cached results at this position
 /// - **Move Ordering**: Prioritizes PV move, killer moves, then other moves
-/// - **Quiescence Extension**: Calls quiescence_search at depth 0 to avoid horizon effect
+/// - **Quiescence Extension**: Calls `quiescence_search` at depth 0 to avoid horizon effect
 ///
 /// # Parameters
 ///

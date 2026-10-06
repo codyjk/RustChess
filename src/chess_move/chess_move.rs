@@ -1,3 +1,5 @@
+//! The `ChessMove` type: one of the 4 move types, with apply, undo, and UCI notation.
+
 use core::fmt;
 
 use common::bitboard::Square;
@@ -78,6 +80,16 @@ impl ChessMove {
         self
     }
 
+    /// Applies this move to the board.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `BoardError` if the board does not match the move. The `apply` method of each move
+    /// type lists its errors.
+    ///
+    /// # Panics
+    ///
+    /// Panics in the same cases as the `apply` method of the move type.
     #[must_use = "move application may fail"]
     pub fn apply(&self, board: &mut Board) -> Result<(), BoardError> {
         let result = delegate_to_variants_mut!(
@@ -92,6 +104,16 @@ impl ChessMove {
         map_ok(result)
     }
 
+    /// Undoes this move on the board.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `BoardError` if the board does not match the move. The `undo` method of each move
+    /// type lists its errors.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the start square is not empty.
     #[must_use = "move undo may fail"]
     pub fn undo(&self, board: &mut Board) -> Result<(), BoardError> {
         let result = delegate_to_variants_mut!(
@@ -106,6 +128,11 @@ impl ChessMove {
         map_ok(result)
     }
 
+    /// Returns the move in UCI notation, for example `e2e4` or `e7e8q`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the promotion piece is a king or a pawn.
     pub fn to_uci(&self) -> String {
         let from = self.from_square().to_algebraic();
         let to = self.to_square().to_algebraic();

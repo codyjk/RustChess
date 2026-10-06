@@ -1,3 +1,5 @@
+//! The `GameRenderer` trait and its implementations, including the terminal UI renderer.
+
 use std::cell::RefCell;
 use std::io;
 use std::time::Duration;
@@ -154,6 +156,13 @@ pub struct TuiRenderer {
 }
 
 impl TuiRenderer {
+    /// Creates a renderer that uses the terminal UI. `human_color` is the color of the human in a
+    /// game against the engine. Use `None` for watch mode and for human-against-human games.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the terminal cannot start the UI, for example if raw mode is not
+    /// available.
     pub fn new(human_color: Option<Color>) -> io::Result<Self> {
         Ok(Self {
             app: RefCell::new(TuiApp::new()?),

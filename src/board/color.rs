@@ -1,3 +1,5 @@
+//! The `Color` type: white or black.
+
 use std::fmt;
 use std::str::FromStr;
 

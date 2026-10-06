@@ -1,3 +1,5 @@
+//! Pawn promotion moves: apply and undo.
+
 use core::fmt;
 
 use common::bitboard::Square;
@@ -24,7 +26,7 @@ pub struct PawnPromotionChessMove {
     effect: Option<ChessMoveEffect>,
 }
 
-/// PartialEq, Ord, and PartialOrd ignore the `effect` field (see StandardChessMove).
+/// `PartialEq`, `Ord`, and `PartialOrd` ignore the `effect` field (see `StandardChessMove`).
 impl PartialEq for PawnPromotionChessMove {
     fn eq(&self, other: &Self) -> bool {
         self.from_square == other.from_square
@@ -90,6 +92,12 @@ impl PawnPromotionChessMove {
         self.promote_to_piece
     }
 
+    /// Moves the pawn and replaces it with the promotion piece.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of `StandardChessMove::apply`. Returns
+    /// `BoardError::PromotionNonPawnError` if the moved piece is not a pawn.
     #[must_use = "move application may fail"]
     #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
     pub fn apply(&self, board: &mut Board) -> Result<(), BoardError> {
@@ -117,6 +125,16 @@ impl PawnPromotionChessMove {
         Ok(())
     }
 
+    /// Replaces the promotion piece with a pawn and moves the pawn back.
+    ///
+    /// # Errors
+    ///
+    /// Returns `BoardError::PromotionNonPawnError` if the target square does not hold the promotion
+    /// piece. Returns the errors of `StandardChessMove::undo`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the start square is not empty.
     #[must_use = "move undo may fail"]
     #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
     pub fn undo(&self, board: &mut Board) -> Result<(), BoardError> {

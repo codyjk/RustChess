@@ -1,3 +1,5 @@
+//! Game modes: human against computer, computer against computer, and human against human.
+
 use std::time::Duration;
 
 use crate::board::color::Color;

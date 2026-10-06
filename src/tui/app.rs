@@ -48,6 +48,11 @@ pub struct TuiApp {
 
 impl TuiApp {
     /// Create a new TUI application
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the terminal cannot start the UI, for example if raw mode is not
+    /// available.
     pub fn new() -> io::Result<Self> {
         // Enable raw mode for proper keyboard event handling
         terminal::enable_raw_mode()?;
@@ -65,6 +70,11 @@ impl TuiApp {
     }
 
     /// Run the TUI application
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the terminal cannot clear, draw, or report its size, or if stdout cannot
+    /// be flushed.
     pub fn run(
         &mut self,
         engine: &Engine,
@@ -309,6 +319,10 @@ impl TuiApp {
     }
 
     /// Wait for user input (blocking)
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a terminal event cannot be read.
     pub fn wait_for_key() -> io::Result<()> {
         loop {
             if event::poll(std::time::Duration::from_millis(100))? {

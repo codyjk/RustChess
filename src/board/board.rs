@@ -89,6 +89,11 @@ impl Board {
         maybe_piece.map(|piece| (piece, color))
     }
 
+    /// Puts a piece of the given color on an empty square.
+    ///
+    /// # Errors
+    ///
+    /// Returns `BoardError::SquareOccupiedBoardPutError` if the square is not empty.
     #[must_use = "placing a piece may fail if the square is occupied"]
     pub fn put(&mut self, square: Square, piece: Piece, color: Color) -> Result<(), BoardError> {
         if square.overlaps(self.occupied()) {

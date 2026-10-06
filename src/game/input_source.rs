@@ -1,7 +1,15 @@
+//! The `InputSource` trait and its implementations: human input, engine input, or both.
+
 use crate::board::color::Color;
 use crate::input_handler::{InputError, MoveInput};
 
 pub trait InputSource {
+    /// Gets the next move input. `Ok(None)` means that the input was not valid or could not be
+    /// read, so the game loop asks again.
+    ///
+    /// # Errors
+    ///
+    /// Returns `InputError::UserExit` if the user presses Ctrl-C.
     fn get_move(&self, current_turn: Color) -> Result<Option<MoveInput>, InputError>;
 }
 

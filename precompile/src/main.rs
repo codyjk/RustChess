@@ -1,3 +1,6 @@
+//! Build script of the `chess` package. It generates the Zobrist tables, magic tables, and opening
+//! book in `OUT_DIR`.
+
 use std::fs::File;
 use std::io::BufWriter;
 use std::path::PathBuf;

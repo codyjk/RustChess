@@ -1,3 +1,5 @@
+//! The `PieceSet` type: one bitboard for each piece type of one player.
+
 use common::bitboard::{Bitboard, Square};
 
 use super::error::BoardError;
@@ -10,7 +12,8 @@ pub struct PieceSet {
     /// [pawns, rooks, knights, bishops, kings, queens]
     bitboards: [Bitboard; 6],
 
-    /// Bitboard representing all occupied squares. Incrementally updated as pieces are added or removed.
+    /// Bitboard representing all occupied squares. Incrementally updated as pieces are added or
+    /// removed.
     occupied: Bitboard,
 }
 

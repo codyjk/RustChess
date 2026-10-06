@@ -1,3 +1,5 @@
+//! The `StateStack` type: a stack of values that a move changes, so that undo can restore them.
+
 /// A generic stack for managing state that needs to be pushed/popped during move application/undo.
 #[derive(Clone)]
 pub(super) struct StateStack<T> {

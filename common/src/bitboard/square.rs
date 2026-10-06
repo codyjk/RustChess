@@ -1,3 +1,5 @@
+//! The `Square` type (0-63) and a constant for each square, for example `E4`.
+
 use std::sync::LazyLock;
 
 use regex::Regex;

@@ -31,9 +31,17 @@ pub trait GameMove: Clone + Send + Sync + PartialEq + Debug {
     type Error: Debug;
 
     /// Applies this move to the given state.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` if the move cannot be applied to the state.
     fn apply(&self, state: &mut Self::State) -> Result<(), Self::Error>;
 
     /// Undoes this move on the given state.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` if the move cannot be undone on the state.
     fn undo(&self, state: &mut Self::State) -> Result<(), Self::Error>;
 
     /// Returns true if this move is "tactical" and should be searched in quiescence.
@@ -54,7 +62,7 @@ pub trait MoveGenerator<S: GameState>: Clone + Send + Sync {
     fn generate_moves(&self, state: &mut S) -> Self::MoveList;
 
     /// Generates only tactical moves (captures, promotions, etc.) for quiescence search.
-    /// Default delegates to generate_moves() for games without tactical-specific generation.
+    /// Default delegates to `generate_moves()` for games without tactical-specific generation.
     fn generate_tactical_moves(&self, state: &mut S) -> Self::MoveList {
         self.generate_moves(state)
     }
@@ -136,7 +144,7 @@ impl<S: GameState, M> MoveOrderer<S, M> for NoOpMoveOrderer {
     fn order_moves(&self, _moves: &mut [M], _state: &S) {}
 }
 
-/// Abstraction over move collections (Vec, SmallVec, etc.)
+/// Abstraction over move collections, for example `Vec` and `SmallVec`.
 pub trait MoveCollection<M>: AsRef<[M]> + AsMut<[M]> + Send {
     #[inline]
     fn is_empty(&self) -> bool {

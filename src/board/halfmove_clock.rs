@@ -1,3 +1,5 @@
+//! The `HalfmoveClock` type: the number of half moves for the 50-move rule.
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct HalfmoveClock(u8);
 

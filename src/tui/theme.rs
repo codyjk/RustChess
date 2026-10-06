@@ -32,10 +32,12 @@ impl Default for Theme {
     fn default() -> Self {
         // Try to load from config file, fall back to defaults
         Self::from_config_file().unwrap_or(Self {
-            light_square: Color::Rgb(200, 180, 150), // Medium-light beige - provides contrast for both piece colors
-            dark_square: Color::Rgb(120, 90, 60), // Medium-dark brown - provides contrast for both piece colors
+            // Medium-light beige. It gives contrast for both piece colors.
+            light_square: Color::Rgb(200, 180, 150),
+            // Medium-dark brown. It gives contrast for both piece colors.
+            dark_square: Color::Rgb(120, 90, 60),
             piece_white: Color::Rgb(255, 255, 255), // Very light - clearly visible on dark squares
-            piece_black: Color::Rgb(30, 30, 30),  // Very dark - clearly visible on light squares
+            piece_black: Color::Rgb(30, 30, 30),    // Very dark - clearly visible on light squares
             highlight: Color::Yellow,
             border: Color::Gray,
             text: Color::White,

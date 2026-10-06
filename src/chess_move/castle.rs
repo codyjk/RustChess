@@ -1,3 +1,5 @@
+//! Castle moves: apply and undo.
+
 use core::fmt;
 
 use common::bitboard::{Bitboard, Square, *};
@@ -24,7 +26,7 @@ pub struct CastleChessMove {
     effect: Option<ChessMoveEffect>,
 }
 
-/// PartialEq, Ord, and PartialOrd ignore the `effect` field (see StandardChessMove).
+/// `PartialEq`, `Ord`, and `PartialOrd` ignore the `effect` field (see `StandardChessMove`).
 impl PartialEq for CastleChessMove {
     fn eq(&self, other: &Self) -> bool {
         self.from_square == other.from_square && self.to_square == other.to_square
@@ -84,7 +86,7 @@ impl CastleChessMove {
         self.effect = Some(effect);
     }
 
-    /// Returns castle details: (color, is_kingside, rook_from, rook_to)
+    /// Returns castle details: (color, `is_kingside`, `rook_from`, `rook_to`)
     fn castle_details(&self) -> Result<(Color, bool, Square, Square), BoardError> {
         let king_from = self.from_square;
         let king_to = self.to_square;
@@ -115,6 +117,17 @@ impl CastleChessMove {
         Ok((color, kingside, rook_from, rook_to))
     }
 
+    /// Moves the king and the rook to their castled squares.
+    ///
+    /// # Errors
+    ///
+    /// Returns `BoardError::InvalidCastleMoveError` if the king does not move 2 squares on its back
+    /// rank. Returns `BoardError::InvalidCastleStateError` if the king or the rook is not on its
+    /// start square, or if a target square is not empty.
+    ///
+    /// # Panics
+    ///
+    /// Panics only if the board state is not consistent. That is a bug.
     #[must_use = "move application may fail"]
     #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
     pub fn apply(&self, board: &mut Board) -> Result<(), BoardError> {
@@ -172,6 +185,17 @@ impl CastleChessMove {
         Ok(())
     }
 
+    /// Moves the king and the rook back to their start squares.
+    ///
+    /// # Errors
+    ///
+    /// Returns `BoardError::InvalidCastleMoveError` if the king does not move 2 squares on its back
+    /// rank. Returns `BoardError::InvalidCastleStateError` if the king or the rook is not on its
+    /// castled square, or if a start square is not empty.
+    ///
+    /// # Panics
+    ///
+    /// Panics only if the board state is not consistent. That is a bug.
     #[must_use = "move undo may fail"]
     #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
     pub fn undo(&self, board: &mut Board) -> Result<(), BoardError> {

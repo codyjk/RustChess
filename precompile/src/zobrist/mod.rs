@@ -1,3 +1,5 @@
+//! Generates the Zobrist hash tables.
+
 use std::fs::File;
 use std::io::{BufWriter, Write};
 
@@ -10,6 +12,10 @@ const SQUARES: usize = 64;
 
 /// Generates three tables of random u64s for Zobrist hashing and writes them to a file
 /// that is included in the project's primary module.
+///
+/// # Errors
+///
+/// Returns an error if `out` cannot be written.
 pub fn write_zobrist_tables(out: &mut BufWriter<File>) -> std::io::Result<()> {
     // Generate ZOBRIST_PIECES_TABLE
     let zobrist_table: [[[u64; 2]; SQUARES]; PIECES.len()] = std::array::from_fn(|_| {

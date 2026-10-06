@@ -1,3 +1,5 @@
+//! Standard moves (all moves except castles, en passant, and promotions): apply and undo.
+
 use core::fmt;
 
 use common::bitboard::bitboard::Bitboard;
@@ -26,7 +28,7 @@ pub struct StandardChessMove {
     effect: Option<ChessMoveEffect>,
 }
 
-/// PartialEq, Ord, and PartialOrd ignore the `effect` field because effects are
+/// `PartialEq`, `Ord`, and `PartialOrd` ignore the `effect` field because effects are
 /// metadata (check/checkmate annotations) not part of move identity. During search,
 /// effects are not computed; they are only set for display purposes.
 impl PartialEq for StandardChessMove {
@@ -82,6 +84,17 @@ impl StandardChessMove {
         self.effect = Some(effect);
     }
 
+    /// Moves the piece, and removes the captured piece if there is one.
+    ///
+    /// # Errors
+    ///
+    /// Returns `BoardError::FromSquareIsEmptyMoveApplicationError` if the start square is empty.
+    /// Returns `BoardError::UnexpectedCaptureResultError` if the piece on the target square is not
+    /// the expected capture.
+    ///
+    /// # Panics
+    ///
+    /// Panics only if the board state is not consistent. That is a bug.
     #[must_use = "move application may fail"]
     #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
     pub fn apply(&self, board: &mut Board) -> Result<(), BoardError> {
@@ -134,6 +147,15 @@ impl StandardChessMove {
         Ok(())
     }
 
+    /// Moves the piece back, and puts the captured piece back if there is one.
+    ///
+    /// # Errors
+    ///
+    /// Returns `BoardError::ToSquareIsEmptyMoveUndoError` if the target square is empty.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the start square is not empty.
     #[must_use = "move undo may fail"]
     #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
     pub fn undo(&self, board: &mut Board) -> Result<(), BoardError> {
@@ -196,6 +218,12 @@ impl StandardChessMove {
         overlaps_back_rank && overlaps_promotion_rank
     }
 
+    /// Converts this move to a promotion to `promote_to_piece`.
+    ///
+    /// # Errors
+    ///
+    /// Returns `BoardError::PawnNotPromotableError` if the move is not a pawn move to the last
+    /// rank.
     pub fn to_pawn_promotion(
         &self,
         board: &Board,

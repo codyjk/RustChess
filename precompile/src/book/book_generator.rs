@@ -1,6 +1,14 @@
+//! Writes the opening book as Rust code that the engine includes at compile time.
+
 use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Write};
 
+/// Reads the opening lines in `input_file`, and writes Rust code that builds the opening book to
+/// `out`.
+///
+/// # Errors
+///
+/// Returns an error if `input_file` cannot be read or `out` cannot be written.
 pub fn generate_opening_book(input_file: &str, out: &mut BufWriter<File>) -> std::io::Result<()> {
     let file = File::open(input_file)?;
     let reader = BufReader::new(file);

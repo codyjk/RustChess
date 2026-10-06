@@ -1,3 +1,5 @@
+//! The `Piece` type and its names and display characters.
+
 use std::convert::TryFrom;
 use std::fmt;
 
@@ -79,6 +81,10 @@ impl From<Piece> for usize {
 impl Piece {
     /// Converts a usize to a Piece. Panics if the index is out of range (0-5).
     /// For fallible conversion, use `Piece::try_from(i)` instead.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `i` is greater than 5.
     pub fn from_usize(i: usize) -> Self {
         Piece::try_from(i).expect("Invalid piece index")
     }

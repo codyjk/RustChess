@@ -306,6 +306,10 @@ struct PuzzleResult {
 }
 
 /// Run the full puzzle suite once, printing per-puzzle and per-tier results.
+///
+/// # Panics
+///
+/// Panics if a puzzle in the suite has a FEN that is not valid.
 pub fn run_puzzle_suite(tier_filter: Option<u8>) {
     println!("Chess Engine Puzzle Suite");
     println!("{}", "=".repeat(70));

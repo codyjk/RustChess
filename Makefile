@@ -1,4 +1,4 @@
-.PHONY: help setup toolchains install build dev test nextest perft deps docs links modules typos emdash bench fmt fmt-check clippy clean clean-cache watch play search-bench profile lint pre-commit ci info
+.PHONY: help setup toolchains install build dev test nextest perft deps docs links modules typos emdash rustdoc bench fmt fmt-check clippy clean clean-cache watch play search-bench profile lint pre-commit ci info
 
 # Build for the CPU of this machine. CI sets NATIVE_FLAGS to empty, because a cached
 # native binary can fail on a runner with a different CPU.
@@ -11,7 +11,7 @@ CARGO_TOOLS := samply cargo-nextest cargo-machete cargo-deny typos-cli@1.50.3 ta
 NIGHTLY := nightly-2026-10-01
 # Nightly-only rustfmt options. The Makefile passes them here, not in rustfmt.toml, so
 # that stable rustfmt (for example in an editor) does not warn about them.
-RUSTFMT_NIGHTLY_OPTIONS := --config group_imports=StdExternalCrate,imports_granularity=Module
+RUSTFMT_NIGHTLY_OPTIONS := --config group_imports=StdExternalCrate,imports_granularity=Module,wrap_comments=true,comment_width=100
 
 # Markdown files that the docs checks cover.
 DOCS := README.md CONTRIBUTING.md CLAUDE.md
@@ -58,6 +58,12 @@ deps: ## Check for unused dependencies, advisories, licenses, and sources
 	cargo machete
 	cargo deny check
 
+rustdoc: ## Build the API docs and fail on rustdoc warnings
+	@# The binary has the same name as the library, so cargo doc skips it. Check it first. Cargo
+	@# warns that both write the same index.html. The second command writes the library docs.
+	cargo rustdoc --bin chess --all-features -- -D warnings --document-private-items
+	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items --all-features
+
 docs: ## Lint the Markdown docs: structure, prose (Vale), and local links (needs Node.js 22 and Vale)
 	@# package-lock.json pins markdownlint-cli2 and all of its dependencies.
 	npm ci --silent --ignore-scripts --no-audit --no-fund
@@ -91,10 +97,11 @@ emdash: ## Fail if any tracked text file contains an em dash (U+2014)
 		echo "Do not use em dashes. Use a colon, a comma, or two hyphens." >&2; exit 1; \
 	fi
 
-modules: ## Check for source files that no module declares
+modules: ## Check for orphan source files, and for a module doc in each source file
 	./scripts/check-orphans.sh
+	./scripts/check-module-docs.sh
 
-lint: fmt-check clippy typos emdash modules ## Run format checks, clippy, spelling, em dash, and orphan checks
+lint: fmt-check clippy typos emdash modules ## Run format checks, clippy, spelling, em dash, orphan, and module doc checks
 
 clean: ## Clean build artifacts
 	cargo clean
@@ -118,7 +125,7 @@ profile: build ## Profile perft at depth 6 with samply (opens the Firefox Profil
 
 pre-commit: lint test ## Run pre-commit checks
 
-ci: lint docs deps test perft ## Run CI checks
+ci: lint rustdoc docs deps test perft ## Run CI checks
 
 info: ## Show installed binary info
 	@which chess

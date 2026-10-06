@@ -27,12 +27,18 @@ impl GameDisplay {
         Self::default()
     }
 
+    #[expect(clippy::missing_panics_doc, reason = "writes to a String do not fail")]
     pub fn clear(&mut self) {
         self.buffer.clear();
         MoveTo(0, 0).write_ansi(&mut self.buffer).unwrap();
         Clear(ClearType::All).write_ansi(&mut self.buffer).unwrap();
     }
 
+    /// Writes the game screen to the buffer, then prints the buffer to stdout.
+    ///
+    /// # Panics
+    ///
+    /// Panics if stdout cannot be written.
     pub fn render_game_state(
         &mut self,
         board: &Board,

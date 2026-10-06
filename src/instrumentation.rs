@@ -14,7 +14,7 @@ use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::registry::LookupSpan;
 
 /// Thread-local timing data to minimize cross-thread contention.
-/// Each thread has its own HashMap with no lock during hot path access.
+/// Each thread has its own `HashMap` with no lock during hot path access.
 static THREAD_TIMING_DATA: LazyLock<TimingData> = LazyLock::new(ThreadLocal::new);
 
 /// Per-thread map from span name to (call count, total nanoseconds).
@@ -54,7 +54,7 @@ where
 
 /// Initialize tracing subscriber with timing layer.
 ///
-/// Respects RUST_LOG environment variable:
+/// Respects `RUST_LOG` environment variable:
 /// - "off" or unset: Silent mode, only collect timing data
 /// - Any other value: Verbose mode, print span events
 pub(crate) fn init_tracing() {

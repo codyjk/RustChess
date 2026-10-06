@@ -8,6 +8,10 @@ use super::Board;
 
 impl Board {
     /// Writes the board grid with file and rank labels. Rank 8 is at the top.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `out` returns an error. Writes to a `String` do not fail.
     pub fn write_grid(&self, out: &mut impl fmt::Write) -> fmt::Result {
         writeln!(out, "    a   b   c   d   e   f   g   h")?;
         writeln!(out, "  ┌───┬───┬───┬───┬───┬───┬───┬───┐")?;

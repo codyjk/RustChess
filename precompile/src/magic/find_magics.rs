@@ -1,3 +1,5 @@
+//! Finds magic numbers for rook and bishop attacks, and writes the magic tables.
+
 use std::fs::File;
 use std::io::{BufWriter, Write};
 
@@ -12,7 +14,7 @@ use crate::random_number_generator::generate_random_u64;
 // The approach here is largely based off of that post.
 
 /// Represents a piece that slides any number of squares on a board - a rook
-/// or a bishop, each of which can move in 4 directions (as represented by move_offsets).
+/// or a bishop, each of which can move in 4 directions (as represented by `move_offsets`).
 /// A queen's moveset is the union of a rook's and a bishop's.
 struct SlidingPiece {
     move_offsets: [(i8, i8); 4],
@@ -176,6 +178,11 @@ fn find_and_write_magics(
     Ok(())
 }
 
+/// Finds magic numbers for rooks and bishops, and writes the magic tables to `out`.
+///
+/// # Errors
+///
+/// Returns an error if `out` cannot be written.
 pub fn find_and_write_all_magics(out: &mut BufWriter<File>) -> std::io::Result<()> {
     debug!("Finding magics...");
     find_and_write_magics(&ROOK, "ROOK", out)?;

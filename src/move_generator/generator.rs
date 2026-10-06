@@ -3,9 +3,9 @@
 //! **Performance optimizations:**
 //! - Pre-allocate move lists with capacity to avoid reallocations
 //! - Pre-compute constants (promotion rank) before hot loops
-//! - **MoveGenerator sharing**: Pass `&self` to recursive functions instead of creating new
-//!   `MoveGenerator` instances (865 KB each). This eliminates redundant allocations and
-//!   reduces memory overhead.
+//! - **`MoveGenerator` sharing**: Pass `&self` to recursive functions instead of creating new
+//!   `MoveGenerator` instances (865 KB each). This eliminates redundant allocations and reduces
+//!   memory overhead.
 //! - **Conditional cloning**: Only clone boards when parallelizing (move lists >= 10). Use
 //!   sequential apply/undo pattern for small move lists to avoid cloning overhead.
 //! - **Multi-depth parallelization**: Parallelize at depth 2 and above (configurable threshold)
@@ -93,7 +93,7 @@ impl MoveGenerator {
     }
 
     /// Generates only tactical moves (captures, en passant, and promotions).
-    /// More efficient than generate_moves() followed by filtering, as it avoids
+    /// More efficient than `generate_moves()` followed by filtering, as it avoids
     /// generating quiet moves entirely.
     #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
     pub fn generate_tactical_moves(&self, board: &mut Board, player: Color) -> ChessMoveList {
@@ -137,6 +137,14 @@ impl MoveGenerator {
         chess_move_effect
     }
 
+    /// Counts the legal moves at each ply from 1 to `depth + 1`, and returns the sum.
+    ///
+    /// This is not standard perft, which counts only the last ply. The sum at a fixed depth is
+    /// still a good check of move generation.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a generated move cannot be applied or undone. That is a bug in move generation.
     pub fn count_positions(&self, depth: u8, board: &mut Board, player: Color) -> usize {
         let candidates = self.generate_moves(board, player);
         let initial_count = candidates.len();
@@ -147,7 +155,8 @@ impl MoveGenerator {
 
         let next_player = player.opposite();
 
-        // Use parallel iteration for larger move lists, sequential for small ones to avoid cloning overhead
+        // Use parallel iteration for larger move lists, sequential for small ones to avoid cloning
+        // overhead
         let inner_count = if candidates.len() >= PARALLEL_MOVE_THRESHOLD {
             // Parallel path: clone board for each task
             let inner_counts = candidates.par_iter().map(|chess_move| {

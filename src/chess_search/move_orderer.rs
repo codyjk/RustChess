@@ -124,7 +124,8 @@ fn compare_move_types(a: &ChessMove, b: &ChessMove, board: &Board) -> std::cmp::
                 Ordering::Equal => {
                     compare_piece_types(get_piece_type(a, board), get_piece_type(b, board))
                 }
-                other => other.reverse(), // Higher history score = better, so reverse for ascending sort
+                // A higher history score is better, so reverse the order for an ascending sort.
+                other => other.reverse(),
             }
         }
     }

@@ -65,6 +65,11 @@ impl FromStr for MenuInput {
 
 /// Parse menu input commands during game end
 /// Handles immediate key presses for game control commands
+///
+/// # Errors
+///
+/// Returns `InputError::IOError` if a terminal event cannot be read, and `InputError::UserExit` if
+/// the user presses Ctrl-C.
 pub fn parse_menu_input() -> Result<MenuInput, InputError> {
     loop {
         let ready = event::poll(std::time::Duration::from_millis(100)).map_err(|e| {
