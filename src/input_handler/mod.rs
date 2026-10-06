@@ -2,4 +2,4 @@
 
 pub mod input;
 
-pub use input::{parse_move_input, InputError, MoveInput};
+pub use input::{InputError, MoveInput, parse_move_input};

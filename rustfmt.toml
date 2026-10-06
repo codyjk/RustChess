@@ -23,7 +23,7 @@
 # imports_granularity. The Makefile passes these options, so that stable rustfmt
 # does not warn about them. `make lint` checks the order.
 
-edition = "2018"
+edition = "2024"
 max_width = 100
 hard_tabs = false
 tab_spaces = 4

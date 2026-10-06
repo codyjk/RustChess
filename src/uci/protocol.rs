@@ -7,8 +7,8 @@ use common::bitboard::Square;
 
 use super::command_parser::UciCommand;
 use super::response_formatter::UciResponseFormatter;
-use crate::board::piece::Piece;
 use crate::board::Board;
+use crate::board::piece::Piece;
 use crate::game::engine::{Engine, EngineConfig};
 
 /// Current state of the UCI protocol
@@ -370,8 +370,7 @@ mod tests {
         assert!(response.unwrap().starts_with("bestmove "));
         assert!(
             elapsed < std::time::Duration::from_secs(2),
-            "movetime 500ms should finish well under 2s, took {:?}",
-            elapsed
+            "movetime 500ms should finish well under 2s, took {elapsed:?}"
         );
     }
 
@@ -438,8 +437,7 @@ mod tests {
         assert!(response.unwrap().starts_with("bestmove "));
         assert!(
             elapsed_d1 < std::time::Duration::from_millis(500),
-            "Depth 1 should be very fast, took {:?}",
-            elapsed_d1
+            "Depth 1 should be very fast, took {elapsed_d1:?}"
         );
     }
 

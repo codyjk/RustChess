@@ -56,7 +56,7 @@ impl PositionInfo {
 // The loop index is also the square number, so a range loop is the clearest form.
 #[allow(clippy::needless_range_loop)]
 mod tests {
-    use common::bitboard::{Square, ORDERED_SQUARES};
+    use common::bitboard::{ORDERED_SQUARES, Square};
 
     use super::*;
 

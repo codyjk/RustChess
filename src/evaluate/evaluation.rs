@@ -4,11 +4,11 @@ use std::sync::LazyLock;
 
 use common::bitboard::bitboard::Bitboard;
 
-use crate::board::color::Color;
-use crate::board::piece::{Piece, ALL_PIECES};
 use crate::board::Board;
+use crate::board::color::Color;
+use crate::board::piece::{ALL_PIECES, Piece};
 use crate::move_generator::targets::Targets;
-use crate::move_generator::{current_player_is_in_check, game_ending, GameEnding, MoveGenerator};
+use crate::move_generator::{GameEnding, MoveGenerator, current_player_is_in_check, game_ending};
 
 /// Static singleton for evaluation targets (knight/king tables + magic bitboards).
 /// Avoids expensive re-creation on every `board_material_score` call.
@@ -100,11 +100,7 @@ fn game_phase(board: &Board) -> u8 {
         }
     }
     // Clamp to MAX_PHASE in case of promotions creating extra pieces
-    if phase > MAX_PHASE {
-        MAX_PHASE
-    } else {
-        phase
-    }
+    if phase > MAX_PHASE { MAX_PHASE } else { phase }
 }
 
 /// Linearly interpolates between midgame and endgame scores based on game phase.
@@ -727,8 +723,7 @@ mod tests {
         let score = pawn_structure_eval(white_pawns, black_pawns, phase);
         assert!(
             score > 0,
-            "Expected positive score for passed pawn, got {}",
-            score
+            "Expected positive score for passed pawn, got {score}"
         );
     }
 
@@ -768,9 +763,7 @@ mod tests {
         // Doubled should score less than single due to the penalty
         assert!(
             doubled_score < single_score * 2,
-            "Doubled pawn ({}) should be less than 2x single ({})",
-            doubled_score,
-            single_score
+            "Doubled pawn ({doubled_score}) should be less than 2x single ({single_score})"
         );
     }
 
@@ -810,9 +803,7 @@ mod tests {
         // Connected pawns should score better per pawn than isolated
         assert!(
             conn_score > iso_score,
-            "Connected pawns ({}) should score better than isolated ({})",
-            conn_score,
-            iso_score
+            "Connected pawns ({conn_score}) should score better than isolated ({iso_score})"
         );
     }
 
@@ -836,8 +827,7 @@ mod tests {
         let score = piece_activity_eval(&board, all_pawns, white_pawns, black_pawns, phase);
         assert!(
             score > 0,
-            "Expected positive bishop pair bonus, got {}",
-            score
+            "Expected positive bishop pair bonus, got {score}"
         );
     }
 
@@ -887,8 +877,7 @@ mod tests {
         // Score from White's perspective, so Black's passed pawn should be negative
         assert!(
             score < 0,
-            "Expected negative score for Black passed pawn, got {}",
-            score
+            "Expected negative score for Black passed pawn, got {score}"
         );
     }
 
@@ -938,9 +927,7 @@ mod tests {
         );
         assert!(
             white_score_shielded > white_score_exposed,
-            "Shielded king ({}) should score higher than exposed king ({})",
-            white_score_shielded,
-            white_score_exposed
+            "Shielded king ({white_score_shielded}) should score higher than exposed king ({white_score_exposed})"
         );
     }
 
@@ -991,9 +978,7 @@ mod tests {
         );
         assert!(
             score_closed > score_open,
-            "Closed files king ({}) should score higher than open file king ({})",
-            score_closed,
-            score_open
+            "Closed files king ({score_closed}) should score higher than open file king ({score_open})"
         );
     }
 
@@ -1033,9 +1018,7 @@ mod tests {
             piece_activity_for_color(&no_outpost, Color::White, all_pawns, wp, bp, phase);
         assert!(
             outpost_score > no_outpost_score,
-            "Knight outpost ({}) should score higher than non-outpost ({})",
-            outpost_score,
-            no_outpost_score
+            "Knight outpost ({outpost_score}) should score higher than non-outpost ({no_outpost_score})"
         );
     }
 
@@ -1079,9 +1062,7 @@ mod tests {
         );
         assert!(
             unblocked_score > score,
-            "Unblocked outpost ({}) should score higher than blocked ({})",
-            unblocked_score,
-            score
+            "Unblocked outpost ({unblocked_score}) should score higher than blocked ({score})"
         );
     }
 
@@ -1124,9 +1105,7 @@ mod tests {
         );
         assert!(
             supported_score > unsupported_score,
-            "Supported outpost ({}) should score higher than unsupported ({})",
-            supported_score,
-            unsupported_score
+            "Supported outpost ({supported_score}) should score higher than unsupported ({unsupported_score})"
         );
     }
 
@@ -1150,8 +1129,7 @@ mod tests {
         // Should get outpost bonus (rank 3 is in black outpost zone 2-4)
         assert!(
             score > 0,
-            "Black knight outpost should give bonus, got {}",
-            score
+            "Black knight outpost should give bonus, got {score}"
         );
     }
 
@@ -1195,9 +1173,7 @@ mod tests {
         // The backward pawn has penalty that the supported pawn doesn't
         assert!(
             sp_score_white > bw_score,
-            "Supported pawn ({}) should score higher than backward pawn ({})",
-            sp_score_white,
-            bw_score
+            "Supported pawn ({sp_score_white}) should score higher than backward pawn ({bw_score})"
         );
     }
 
@@ -1225,8 +1201,7 @@ mod tests {
         // code prevents backward from firing for isolated pawns
         assert!(
             score < 0,
-            "Isolated pawn should have negative score, got {}",
-            score
+            "Isolated pawn should have negative score, got {score}"
         );
     }
 
@@ -1264,9 +1239,7 @@ mod tests {
         let disc_score = pawn_structure_for_color(disc_wp, bp, phase, true);
         assert!(
             conn_score > disc_score,
-            "Connected pawns ({}) should score higher than disconnected ({})",
-            conn_score,
-            disc_score
+            "Connected pawns ({conn_score}) should score higher than disconnected ({disc_score})"
         );
     }
 
@@ -1291,8 +1264,7 @@ mod tests {
         // Each pawn sees the other on adjacent file at same/behind rank
         assert!(
             score > 0,
-            "Diagonally supported pawns should have positive score, got {}",
-            score
+            "Diagonally supported pawns should have positive score, got {score}"
         );
     }
 
@@ -1328,9 +1300,7 @@ mod tests {
         let corner_mob = mobility_for_color(&corner, &targets, Color::White, phase);
         assert!(
             center_mob > corner_mob,
-            "Center knight mobility ({}) should exceed corner ({})",
-            center_mob,
-            corner_mob
+            "Center knight mobility ({center_mob}) should exceed corner ({corner_mob})"
         );
     }
 
@@ -1364,9 +1334,7 @@ mod tests {
         let blocked_mob = mobility_for_color(&blocked, &targets, Color::White, phase);
         assert!(
             open_mob > blocked_mob,
-            "Open bishop mobility ({}) should exceed blocked ({})",
-            open_mob,
-            blocked_mob
+            "Open bishop mobility ({open_mob}) should exceed blocked ({blocked_mob})"
         );
     }
 
@@ -1413,9 +1381,7 @@ mod tests {
         let short_mob = mobility_for_color(&short_diag, &targets, Color::White, phase);
         assert!(
             long_mob > short_mob,
-            "Long diagonal bishop mobility ({}) should exceed blocked ({})",
-            long_mob,
-            short_mob
+            "Long diagonal bishop mobility ({long_mob}) should exceed blocked ({short_mob})"
         );
     }
 
@@ -1468,9 +1434,7 @@ mod tests {
         // Black's score should be LOWER when attacked (more attack units = more penalty)
         assert!(
             attack_score < passive_score,
-            "Attacked king ({}) should score lower than passive ({})",
-            attack_score,
-            passive_score
+            "Attacked king ({attack_score}) should score lower than passive ({passive_score})"
         );
     }
 
@@ -1536,9 +1500,7 @@ mod tests {
         let rim_score = player_material_score(&rim_knight, Color::White, phase);
         assert!(
             center_score > rim_score,
-            "Center knight EG score ({}) should exceed rim ({})",
-            center_score,
-            rim_score
+            "Center knight EG score ({center_score}) should exceed rim ({rim_score})"
         );
     }
 
@@ -1570,9 +1532,7 @@ mod tests {
         let first_score = player_material_score(&first, Color::White, phase);
         assert!(
             seventh_score > first_score,
-            "7th rank rook EG score ({}) should exceed 1st rank ({})",
-            seventh_score,
-            first_score
+            "7th rank rook EG score ({seventh_score}) should exceed 1st rank ({first_score})"
         );
     }
 
@@ -1613,8 +1573,7 @@ mod tests {
         // White should have a significant advantage from positional terms
         assert!(
             score > 0,
-            "White positional advantage should give positive score, got {}",
-            score
+            "White positional advantage should give positive score, got {score}"
         );
     }
 }

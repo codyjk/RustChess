@@ -5,9 +5,9 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::widgets::{Block, Borders, Widget};
 
+use crate::board::Board;
 use crate::board::color::Color as PieceColor;
 use crate::board::piece::Piece;
-use crate::board::Board;
 use crate::tui::Theme;
 
 /// Widget that renders a chess board

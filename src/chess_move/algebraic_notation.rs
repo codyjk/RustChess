@@ -1,11 +1,11 @@
-use common::bitboard::{Square, C1, C8, E1, E8, G1, G8};
+use common::bitboard::{C1, C8, E1, E8, G1, G8, Square};
 
 use super::castle::CastleChessMove;
 use super::chess_move::ChessMove;
 use super::chess_move_effect::ChessMoveEffect;
+use crate::board::Board;
 use crate::board::color::Color;
 use crate::board::piece::Piece;
-use crate::board::Board;
 use crate::move_generator::{ChessMoveList, MoveGenerator};
 
 const CAPTURE_CHAR: &str = "x";

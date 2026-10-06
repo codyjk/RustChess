@@ -2,12 +2,12 @@
 
 use std::fmt::Write;
 
+use crossterm::Command;
 use crossterm::cursor::MoveTo;
 use crossterm::terminal::{Clear, ClearType};
-use crossterm::Command;
 
-use crate::board::color::Color;
 use crate::board::Board;
+use crate::board::color::Color;
 use crate::chess_move::chess_move::ChessMove;
 
 pub struct GameDisplay {

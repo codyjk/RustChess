@@ -9,14 +9,14 @@
 //! - Batch processing of pawn attacks using parallel bitboard operations
 
 use common::bitboard::{Bitboard, Square};
-use smallvec::{smallvec, SmallVec};
+use smallvec::{SmallVec, smallvec};
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
 use super::magic_table::MagicTable;
+use crate::board::Board;
 use crate::board::color::Color;
 use crate::board::piece::Piece;
-use crate::board::Board;
 
 /// A `PieceTarget` is a tuple of a piece's square and the squares it can move to.
 pub type PieceTarget = (Square, Bitboard); // (piece_square, targets)
@@ -408,7 +408,7 @@ impl Targets {
         match piece {
             Piece::Knight => self.knights[square.index() as usize],
             Piece::King => self.kings[square.index() as usize],
-            _ => panic!("invalid piece type for precomputed targets: {}", piece),
+            _ => panic!("invalid piece type for precomputed targets: {piece}"),
         }
     }
 

@@ -1,7 +1,7 @@
 //! PvP command - play a game against another human.
 
-use chess::board::fen::STARTING_POSITION_FEN;
 use chess::board::Board;
+use chess::board::fen::STARTING_POSITION_FEN;
 use structopt::StructOpt;
 
 use super::Command;

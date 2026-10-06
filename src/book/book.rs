@@ -72,9 +72,9 @@ impl Book {
             let raw_from_square: String = raw_move.chars().take(2).collect();
             let raw_to_square: String = raw_move.chars().skip(2).take(2).collect();
             let from_square = Square::from_algebraic(&raw_from_square)
-                .unwrap_or_else(|| panic!("Invalid square: {}", raw_from_square));
+                .unwrap_or_else(|| panic!("Invalid square: {raw_from_square}"));
             let to_square = Square::from_algebraic(&raw_to_square)
-                .unwrap_or_else(|| panic!("Invalid square: {}", raw_to_square));
+                .unwrap_or_else(|| panic!("Invalid square: {raw_to_square}"));
             let book_move = BookMove::new(from_square, to_square);
 
             let next_node = curr_node

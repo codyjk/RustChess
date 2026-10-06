@@ -315,10 +315,10 @@ pub fn run_puzzle_suite(tier_filter: Option<u8>) {
     let overall_start = Instant::now();
 
     for (i, &tier) in [1u8, 2, 3].iter().enumerate() {
-        if let Some(filter) = tier_filter {
-            if tier != filter {
-                continue;
-            }
+        if let Some(filter) = tier_filter
+            && tier != filter
+        {
+            continue;
         }
 
         let depth = TIER_DEPTHS[i];

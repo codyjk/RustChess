@@ -9,9 +9,9 @@ use std::time::Instant;
 
 use thread_local::ThreadLocal;
 use tracing::span;
+use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::registry::LookupSpan;
-use tracing_subscriber::Layer;
 
 /// Thread-local timing data to minimize cross-thread contention.
 /// Each thread has its own HashMap with no lock during hot path access.

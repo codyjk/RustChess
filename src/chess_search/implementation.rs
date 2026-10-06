@@ -3,13 +3,13 @@
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
-use super::move_orderer::{clear_history, ChessMoveOrderer};
+use super::move_orderer::{ChessMoveOrderer, clear_history};
 use crate::alpha_beta_searcher::{
-    alpha_beta_search, Evaluator, GameMove, GameState, MoveCollection, MoveGenerator,
-    SearchContext, SearchError,
+    Evaluator, GameMove, GameState, MoveCollection, MoveGenerator, SearchContext, SearchError,
+    alpha_beta_search,
 };
-use crate::board::error::BoardError;
 use crate::board::Board;
+use crate::board::error::BoardError;
 use crate::chess_move::chess_move::ChessMove;
 use crate::move_generator::{ChessMoveList, MoveGenerator as ChessMoveGen};
 use crate::{evaluate, move_generator};

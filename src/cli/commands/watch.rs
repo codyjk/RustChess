@@ -1,7 +1,7 @@
 //! Watch command - watch the computer play against itself.
 
-use chess::board::fen::STARTING_POSITION_FEN;
 use chess::board::Board;
+use chess::board::fen::STARTING_POSITION_FEN;
 use structopt::StructOpt;
 
 use super::Command;

@@ -1,24 +1,24 @@
 use std::fmt::Write;
 use std::io;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use common::bitboard::*;
 use crossterm::{cursor, execute, terminal};
+use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::widgets::{Block, Borders, Paragraph};
-use ratatui::Terminal;
 
+use crate::board::Board;
 use crate::board::color::Color;
 use crate::board::piece::Piece;
-use crate::board::Board;
 use crate::game::engine::{Engine, EngineConfig};
 use crate::game::stockfish_interface::Stockfish;
 use crate::move_generator::GameEnding;
-use crate::tui::board_widget::BoardWidget;
 use crate::tui::Theme;
+use crate::tui::board_widget::BoardWidget;
 
 const GAMES_PER_ELO: usize = 10;
 const ELO_INCREMENT: u32 = 25;
@@ -166,18 +166,16 @@ fn play_game(
     let poll_thread = if renderer.uses_raw_mode() {
         Some(std::thread::spawn(move || {
             while !poll_cancelled.load(Ordering::Relaxed) {
-                if crossterm::event::poll(Duration::from_millis(50)).unwrap_or(false) {
-                    if let Ok(crossterm::event::Event::Key(key)) = crossterm::event::read() {
-                        if key.code == crossterm::event::KeyCode::Char('c')
-                            && key
-                                .modifiers
-                                .contains(crossterm::event::KeyModifiers::CONTROL)
-                        {
-                            poll_cancelled.store(true, Ordering::Relaxed);
-                            poll_stop.store(true, Ordering::Relaxed);
-                            return;
-                        }
-                    }
+                if crossterm::event::poll(Duration::from_millis(50)).unwrap_or(false)
+                    && let Ok(crossterm::event::Event::Key(key)) = crossterm::event::read()
+                    && key.code == crossterm::event::KeyCode::Char('c')
+                    && key
+                        .modifiers
+                        .contains(crossterm::event::KeyModifiers::CONTROL)
+                {
+                    poll_cancelled.store(true, Ordering::Relaxed);
+                    poll_stop.store(true, Ordering::Relaxed);
+                    return;
                 }
             }
         }))
@@ -643,10 +641,10 @@ impl EloRenderer for EloTui {
 
         // Wait for key press
         loop {
-            if crossterm::event::poll(Duration::from_millis(100))? {
-                if let crossterm::event::Event::Key(_) = crossterm::event::read()? {
-                    break;
-                }
+            if crossterm::event::poll(Duration::from_millis(100))?
+                && let crossterm::event::Event::Key(_) = crossterm::event::read()?
+            {
+                break;
             }
         }
 

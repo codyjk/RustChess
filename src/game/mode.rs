@@ -4,7 +4,7 @@ use crate::board::color::Color;
 use crate::chess_move::chess_move::ChessMove;
 use crate::game::display::GameDisplay;
 use crate::game::engine::Engine;
-use crate::input_handler::{parse_move_input, MoveInput};
+use crate::input_handler::{MoveInput, parse_move_input};
 
 pub trait GameMode {
     fn get_move(&self, current_turn: Color) -> Option<MoveInput>;

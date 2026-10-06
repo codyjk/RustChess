@@ -5,7 +5,7 @@
 //! - `#[inline(always)]` on `magic_index` for guaranteed inlining in hot paths
 
 use common::bitboard::bitboard::Bitboard;
-use common::bitboard::square::{Square, ORDERED_SQUARES};
+use common::bitboard::square::{ORDERED_SQUARES, Square};
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
@@ -140,9 +140,9 @@ mod tests {
     use common::bitboard::*;
 
     use super::*;
+    use crate::board::Board;
     use crate::board::color::Color;
     use crate::board::piece::Piece;
-    use crate::board::Board;
     use crate::chess_position;
 
     #[test]

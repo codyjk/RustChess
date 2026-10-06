@@ -6,10 +6,10 @@ use crossterm::event::{self, Event, KeyCode, KeyModifiers};
 use thiserror::Error;
 
 use crate::alpha_beta_searcher::{SearchContext, SearchError};
+use crate::board::Board;
 use crate::board::color::Color;
 use crate::board::error::BoardError;
 use crate::board::piece::Piece;
-use crate::board::Board;
 use crate::book::{Book, BookMove};
 use crate::chess_move::algebraic_notation::enumerate_candidate_moves_with_algebraic_notation;
 use crate::chess_move::chess_move::ChessMove;
@@ -444,15 +444,13 @@ impl Engine {
         let poll_flag = stop_flag.clone();
         let poll_thread = std::thread::spawn(move || {
             while !poll_flag.load(Ordering::Relaxed) {
-                if event::poll(Duration::from_millis(50)).unwrap_or(false) {
-                    if let Ok(Event::Key(key_event)) = event::read() {
-                        if key_event.code == KeyCode::Char('c')
-                            && key_event.modifiers.contains(KeyModifiers::CONTROL)
-                        {
-                            poll_flag.store(true, Ordering::Relaxed);
-                            return;
-                        }
-                    }
+                if event::poll(Duration::from_millis(50)).unwrap_or(false)
+                    && let Ok(Event::Key(key_event)) = event::read()
+                    && key_event.code == KeyCode::Char('c')
+                    && key_event.modifiers.contains(KeyModifiers::CONTROL)
+                {
+                    poll_flag.store(true, Ordering::Relaxed);
+                    return;
                 }
             }
         });
@@ -545,8 +543,7 @@ mod tests {
         ];
         assert!(
             valid_checkmates.contains(&chess_move),
-            "{} does not lead to checkmate",
-            chess_move
+            "{chess_move} does not lead to checkmate"
         );
     }
 
@@ -571,8 +568,7 @@ mod tests {
         let elapsed = start.elapsed();
         assert!(
             elapsed < Duration::from_millis(500),
-            "100ms budget search took {:?}, expected < 500ms",
-            elapsed
+            "100ms budget search took {elapsed:?}, expected < 500ms"
         );
     }
 
@@ -606,8 +602,7 @@ mod tests {
         ];
         assert!(
             valid_checkmates.contains(&chess_move),
-            "{} does not lead to checkmate",
-            chess_move
+            "{chess_move} does not lead to checkmate"
         );
     }
 
@@ -679,8 +674,7 @@ mod tests {
         let game_over = engine.check_game_over();
         assert!(
             matches!(game_over, Some(GameEnding::Checkmate)),
-            "Should detect checkmate, got {:?}",
-            game_over
+            "Should detect checkmate, got {game_over:?}"
         );
     }
 
@@ -710,7 +704,7 @@ mod tests {
         assert!(result.is_ok(), "Should succeed with queen promotion");
         match result.unwrap() {
             ChessMove::PawnPromotion(_) => {}
-            other => panic!("Expected PawnPromotion, got {:?}", other),
+            other => panic!("Expected PawnPromotion, got {other:?}"),
         }
     }
 
@@ -781,8 +775,7 @@ mod tests {
         let game_over = engine.check_game_over();
         assert!(
             matches!(game_over, Some(GameEnding::Draw)),
-            "Should detect threefold repetition as draw, got {:?}",
-            game_over
+            "Should detect threefold repetition as draw, got {game_over:?}"
         );
     }
 
@@ -902,8 +895,7 @@ mod tests {
         let valid_uci: Vec<String> = valid_moves.iter().map(|(m, _)| m.to_uci()).collect();
         assert!(
             !valid_uci.contains(&"f6f5".to_string()),
-            "f6f5 should be illegal when king is in check from Qg6. Valid: {:?}",
-            valid_uci
+            "f6f5 should be illegal when king is in check from Qg6. Valid: {valid_uci:?}"
         );
     }
 }

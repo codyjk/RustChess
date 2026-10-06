@@ -7,10 +7,10 @@ use tracing::instrument;
 use super::capture::Capture;
 use super::chess_move_effect::ChessMoveEffect;
 use super::traits::ChessMoveType;
+use crate::board::Board;
 use crate::board::color::Color;
 use crate::board::error::BoardError;
 use crate::board::piece::Piece;
-use crate::board::Board;
 
 /// Represents an en passant chess move.
 #[derive(Clone, Eq)]

@@ -8,6 +8,6 @@ mod transposition_table;
 #[cfg(test)]
 mod tests;
 
-pub use search::{alpha_beta_search, SearchContext, SearchError};
+pub use search::{SearchContext, SearchError, alpha_beta_search};
 pub use traits::*;
 pub use transposition_table::{BoundType, TranspositionTable};

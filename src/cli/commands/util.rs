@@ -1,7 +1,7 @@
 //! Shared utilities for CLI commands.
 
-use chess::board::color::Color;
 use chess::board::Board;
+use chess::board::color::Color;
 use chess::game::action::{GameAction, GameMode};
 use chess::game::engine::EngineConfig;
 use chess::game::input_source::{ConditionalInput, EngineInput, HumanInput, InputSource};

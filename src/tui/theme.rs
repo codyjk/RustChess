@@ -71,14 +71,14 @@ impl Theme {
                 // Parse RGB values: "r, g, b" or "[r, g, b]"
                 let rgb_str = value.trim_start_matches('[').trim_end_matches(']');
                 let rgb_parts: Vec<&str> = rgb_str.split(',').map(|s| s.trim()).collect();
-                if rgb_parts.len() == 3 {
-                    if let (Ok(r), Ok(g), Ok(b)) = (
+                if rgb_parts.len() == 3
+                    && let (Ok(r), Ok(g), Ok(b)) = (
                         rgb_parts[0].parse::<u8>(),
                         rgb_parts[1].parse::<u8>(),
                         rgb_parts[2].parse::<u8>(),
-                    ) {
-                        colors.insert(key.to_string(), Color::Rgb(r, g, b));
-                    }
+                    )
+                {
+                    colors.insert(key.to_string(), Color::Rgb(r, g, b));
                 }
             }
         }

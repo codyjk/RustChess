@@ -6,8 +6,8 @@ use thread_local::ThreadLocal;
 
 use super::history_table::HistoryTable;
 use crate::alpha_beta_searcher::{GameMove, MoveOrderer};
-use crate::board::piece::Piece;
 use crate::board::Board;
+use crate::board::piece::Piece;
 use crate::chess_move::chess_move::ChessMove;
 use crate::evaluate::evaluation_tables::MATERIAL_VALUES;
 use crate::prelude::*;
@@ -206,7 +206,7 @@ mod tests {
         assert!(moves[1].captures().is_some());
         assert!(moves[2].captures().is_some());
         assert!(matches!(moves[3], ChessMove::EnPassant(_))); // en passant is a capture
-                                                              // Promotions next
+        // Promotions next
         assert!(matches!(moves[4], ChessMove::PawnPromotion(_)));
         // Quiet moves by piece type
         assert!(
@@ -272,7 +272,7 @@ mod tests {
         assert_eq!(moves[0].from_square(), E4); // Pawn takes pawn (best)
         assert_eq!(moves[1].from_square(), F3); // Knight takes pawn
         assert_eq!(moves[2].from_square(), E1); // Queen takes pawn (worst)
-                                                // Quiet move last
+        // Quiet move last
         assert!(moves[3].captures().is_none());
     }
 

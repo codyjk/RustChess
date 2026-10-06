@@ -1,6 +1,6 @@
 //! Count positions command - count possible positions at a given depth.
 
-use chess::game::position_counter::{run_count_positions, CountPositionsStrategy};
+use chess::game::position_counter::{CountPositionsStrategy, run_count_positions};
 use structopt::StructOpt;
 
 use super::Command;

@@ -10,9 +10,13 @@ pub enum BoardError {
     FromSquareIsEmptyMoveApplicationError,
     #[error("Cannot apply chess move, the `to` square is empty")]
     ToSquareIsEmptyMoveApplicationError,
-    #[error("Cannot apply chess move, the expected capture result is different than what is on the target square")]
+    #[error(
+        "Cannot apply chess move, the expected capture result is different than what is on the target square"
+    )]
     ToSquareIsEmptyMoveUndoError,
-    #[error("Cannot undo chess move, the expected capture result is different than what is on the target square")]
+    #[error(
+        "Cannot undo chess move, the expected capture result is different than what is on the target square"
+    )]
     UnexpectedCaptureResultError,
     #[error("cannot apply en passant, the piece is not a pawn")]
     EnPassantNonPawnMoveApplicationError,

@@ -67,26 +67,29 @@ impl FromStr for MenuInput {
 /// Handles immediate key presses for game control commands
 pub fn parse_menu_input() -> Result<MenuInput, InputError> {
     loop {
-        if event::poll(std::time::Duration::from_millis(100)).map_err(|e| InputError::IOError {
-            error: format!("Failed to poll event: {e}"),
-        })? {
-            if let Event::Key(key_event) = event::read().map_err(|e| InputError::IOError {
-                error: format!("Failed to read event: {e}"),
-            })? {
-                // Handle Ctrl-C
-                if key_event.code == KeyCode::Char('c')
-                    && key_event.modifiers.contains(KeyModifiers::CONTROL)
-                {
-                    return Err(InputError::UserExit);
-                }
-
-                if let KeyCode::Char(key) = key_event.code {
-                    if let Some(menu_input) = MenuInput::from_key(key) {
-                        return Ok(menu_input);
-                    }
-                }
-                // Ignore other keys
+        let ready = event::poll(std::time::Duration::from_millis(100)).map_err(|e| {
+            InputError::IOError {
+                error: format!("Failed to poll event: {e}"),
             }
+        })?;
+        if ready
+            && let Event::Key(key_event) = event::read().map_err(|e| InputError::IOError {
+                error: format!("Failed to read event: {e}"),
+            })?
+        {
+            // Handle Ctrl-C
+            if key_event.code == KeyCode::Char('c')
+                && key_event.modifiers.contains(KeyModifiers::CONTROL)
+            {
+                return Err(InputError::UserExit);
+            }
+
+            if let KeyCode::Char(key) = key_event.code
+                && let Some(menu_input) = MenuInput::from_key(key)
+            {
+                return Ok(menu_input);
+            }
+            // Ignore other keys
         }
     }
 }
@@ -112,9 +115,7 @@ mod tests {
                     input.parse::<MenuInput>(),
                     Ok(MenuInput::SwitchGameMode { target }) if target == mode
                 ),
-                "{} should switch to {:?}",
-                input,
-                mode
+                "{input} should switch to {mode:?}"
             );
         }
     }
@@ -138,9 +139,7 @@ mod tests {
                     MenuInput::from_key(key),
                     Some(MenuInput::SwitchGameMode { target }) if target == mode
                 ),
-                "{} should switch to {:?}",
-                key,
-                mode
+                "{key} should switch to {mode:?}"
             );
         }
     }
@@ -150,8 +149,7 @@ mod tests {
         for key in ['0', '5', 'Q', 'x', ' ', '\n'] {
             assert!(
                 MenuInput::from_key(key).is_none(),
-                "{:?} should not be a menu key",
-                key
+                "{key:?} should not be a menu key"
             );
         }
     }

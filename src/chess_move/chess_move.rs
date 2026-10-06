@@ -8,9 +8,9 @@ use super::chess_move_effect::ChessMoveEffect;
 use super::en_passant::EnPassantChessMove;
 use super::pawn_promotion::PawnPromotionChessMove;
 use super::standard::StandardChessMove;
+use crate::board::Board;
 use crate::board::error::BoardError;
 use crate::board::piece::Piece;
-use crate::board::Board;
 
 #[derive(Clone, Eq, PartialOrd, Ord)]
 pub enum ChessMove {

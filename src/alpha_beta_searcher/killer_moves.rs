@@ -47,12 +47,12 @@ impl KillerMovesManager {
         self.ensure_storage();
 
         let storage = KILLER_MOVES.get().expect("storage should be initialized");
-        if let Some(ref mut killers) = *storage.borrow_mut() {
-            if ply < killers.len() {
-                let old_first = killers[ply][0].take();
-                killers[ply][1] = old_first;
-                killers[ply][0] = Some(Box::new(killer));
-            }
+        if let Some(ref mut killers) = *storage.borrow_mut()
+            && ply < killers.len()
+        {
+            let old_first = killers[ply][0].take();
+            killers[ply][1] = old_first;
+            killers[ply][0] = Some(Box::new(killer));
         }
     }
 
@@ -61,31 +61,31 @@ impl KillerMovesManager {
         self.ensure_storage();
 
         let storage = KILLER_MOVES.get().expect("storage should be initialized");
-        if let Some(ref killers) = *storage.borrow() {
-            if ply < killers.len() {
-                let mut result = [None, None];
-                for (i, stored) in killers[ply].iter().enumerate() {
-                    if let Some(boxed) = stored {
-                        if let Some(killer) = boxed.downcast_ref::<M>() {
-                            result[i] = Some(killer.clone());
-                        }
-                    }
+        if let Some(ref killers) = *storage.borrow()
+            && ply < killers.len()
+        {
+            let mut result = [None, None];
+            for (i, stored) in killers[ply].iter().enumerate() {
+                if let Some(boxed) = stored
+                    && let Some(killer) = boxed.downcast_ref::<M>()
+                {
+                    result[i] = Some(killer.clone());
                 }
-                return result;
             }
+            return result;
         }
         [None, None]
     }
 
     pub(super) fn clear(&self) {
-        if let Some(storage) = KILLER_MOVES.get() {
-            if let Some(ref mut killers) = *storage.borrow_mut() {
-                for killer in killers.iter_mut() {
-                    *killer = [
-                        None::<Box<dyn std::any::Any + Send + Sync>>,
-                        None::<Box<dyn std::any::Any + Send + Sync>>,
-                    ];
-                }
+        if let Some(storage) = KILLER_MOVES.get()
+            && let Some(ref mut killers) = *storage.borrow_mut()
+        {
+            for killer in killers.iter_mut() {
+                *killer = [
+                    None::<Box<dyn std::any::Any + Send + Sync>>,
+                    None::<Box<dyn std::any::Any + Send + Sync>>,
+                ];
             }
         }
     }

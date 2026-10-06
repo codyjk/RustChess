@@ -1,8 +1,8 @@
 //! Play command - play a game against the computer.
 
+use chess::board::Board;
 use chess::board::color::Color;
 use chess::board::fen::STARTING_POSITION_FEN;
-use chess::board::Board;
 use structopt::StructOpt;
 
 use super::Command;

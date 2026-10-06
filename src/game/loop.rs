@@ -43,7 +43,7 @@ use crate::game::action::GameAction;
 use crate::game::display::GameDisplay;
 use crate::game::engine::{Engine, EngineConfig, EngineError};
 use crate::game::input_source::InputSource;
-use crate::game::menu_input::{parse_menu_input, MenuInput};
+use crate::game::menu_input::{MenuInput, parse_menu_input};
 use crate::game::renderer::GameRenderer;
 use crate::input_handler::{InputError, MoveInput};
 
@@ -207,14 +207,12 @@ impl<I: InputSource, R: GameRenderer> GameLoop<I, R> {
     fn check_for_interrupt(&self) -> bool {
         use std::time::Duration;
 
-        if event::poll(Duration::from_millis(0)).unwrap_or(false) {
-            if let Ok(Event::Key(key_event)) = event::read() {
-                if key_event.code == KeyCode::Char('c')
-                    && key_event.modifiers.contains(KeyModifiers::CONTROL)
-                {
-                    return true;
-                }
-            }
+        if event::poll(Duration::from_millis(0)).unwrap_or(false)
+            && let Ok(Event::Key(key_event)) = event::read()
+            && key_event.code == KeyCode::Char('c')
+            && key_event.modifiers.contains(KeyModifiers::CONTROL)
+        {
+            return true;
         }
         false
     }

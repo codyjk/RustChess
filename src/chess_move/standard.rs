@@ -10,11 +10,11 @@ use super::capture::Capture;
 use super::chess_move_effect::ChessMoveEffect;
 use super::pawn_promotion::PawnPromotionChessMove;
 use super::traits::ChessMoveType;
+use crate::board::Board;
 use crate::board::castle_rights::CastleRights;
 use crate::board::color::Color;
 use crate::board::error::BoardError;
 use crate::board::piece::Piece;
-use crate::board::Board;
 
 /// Represents a standard chess move. A standard move is a move that does not involve
 /// pawn promotion, en passant, or castling.

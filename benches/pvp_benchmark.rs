@@ -2,9 +2,9 @@ use std::time::Duration;
 
 use chess::board::Board;
 use chess::game::engine::EngineConfig;
-use chess::game::mode::ComputerVsComputer;
 use chess::game::r#loop::GameLoop;
-use criterion::{criterion_group, criterion_main, Criterion};
+use chess::game::mode::ComputerVsComputer;
+use criterion::{Criterion, criterion_group, criterion_main};
 use fastrand;
 
 fn criterion_benchmark(c: &mut Criterion) {

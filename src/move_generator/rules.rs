@@ -4,9 +4,9 @@
 //! game engine use them.
 
 use super::MoveGenerator;
+use crate::board::Board;
 use crate::board::color::Color;
 use crate::board::piece::Piece;
-use crate::board::Board;
 
 #[derive(Debug)]
 pub enum GameEnding {

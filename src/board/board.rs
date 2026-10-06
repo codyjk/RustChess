@@ -8,7 +8,7 @@ use tracing::instrument;
 
 use super::castle_rights::CastleRights;
 use super::error::BoardError;
-use super::fen::{parse_fen, FenParseError};
+use super::fen::{FenParseError, parse_fen};
 use super::fullmove_number::FullmoveNumber;
 use super::halfmove_clock::HalfmoveClock;
 use super::move_info::MoveInfo;

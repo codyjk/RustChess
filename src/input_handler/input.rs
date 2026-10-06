@@ -63,42 +63,45 @@ pub fn parse_move_input() -> Result<MoveInput, InputError> {
     let mut input = String::new();
 
     loop {
-        if event::poll(std::time::Duration::from_millis(100)).map_err(|e| InputError::IOError {
-            error: format!("Failed to poll event: {e}"),
-        })? {
-            if let Event::Key(key_event) = event::read().map_err(|e| InputError::IOError {
+        let ready = event::poll(std::time::Duration::from_millis(100)).map_err(|e| {
+            InputError::IOError {
+                error: format!("Failed to poll event: {e}"),
+            }
+        })?;
+        if ready
+            && let Event::Key(key_event) = event::read().map_err(|e| InputError::IOError {
                 error: format!("Failed to read event: {e}"),
-            })? {
-                // Handle Ctrl-C
-                if key_event.code == KeyCode::Char('c')
-                    && key_event.modifiers.contains(KeyModifiers::CONTROL)
-                {
-                    return Err(InputError::UserExit);
-                }
+            })?
+        {
+            // Handle Ctrl-C
+            if key_event.code == KeyCode::Char('c')
+                && key_event.modifiers.contains(KeyModifiers::CONTROL)
+            {
+                return Err(InputError::UserExit);
+            }
 
-                match key_event.code {
-                    KeyCode::Enter => {
-                        if !input.is_empty() {
-                            println!(); // Move to next line after input
-                            break;
-                        }
+            match key_event.code {
+                KeyCode::Enter => {
+                    if !input.is_empty() {
+                        println!(); // Move to next line after input
+                        break;
                     }
-                    KeyCode::Char(c) => {
-                        input.push(c);
-                        print!("{c}"); // Echo the character
-                        std::io::stdout().flush().map_err(|e| InputError::IOError {
-                            error: format!("Failed to flush stdout: {e}"),
-                        })?;
-                    }
-                    KeyCode::Backspace if !input.is_empty() => {
-                        input.pop();
-                        print!("\x08 \x08"); // Erase character: backspace, space, backspace
-                        std::io::stdout().flush().map_err(|e| InputError::IOError {
-                            error: format!("Failed to flush stdout: {e}"),
-                        })?;
-                    }
-                    _ => {}
                 }
+                KeyCode::Char(c) => {
+                    input.push(c);
+                    print!("{c}"); // Echo the character
+                    std::io::stdout().flush().map_err(|e| InputError::IOError {
+                        error: format!("Failed to flush stdout: {e}"),
+                    })?;
+                }
+                KeyCode::Backspace if !input.is_empty() => {
+                    input.pop();
+                    print!("\x08 \x08"); // Erase character: backspace, space, backspace
+                    std::io::stdout().flush().map_err(|e| InputError::IOError {
+                        error: format!("Failed to flush stdout: {e}"),
+                    })?;
+                }
+                _ => {}
             }
         }
     }
@@ -127,8 +130,7 @@ mod tests {
             let input: MoveInput = notation.parse().unwrap();
             assert!(
                 matches!(input, MoveInput::Algebraic { notation: ref n } if n == notation),
-                "{} should parse as algebraic notation",
-                notation
+                "{notation} should parse as algebraic notation"
             );
         }
     }
@@ -139,8 +141,7 @@ mod tests {
             let result = invalid.parse::<MoveInput>();
             assert!(
                 matches!(result, Err(InputError::InvalidInput { .. })),
-                "{:?} should be rejected",
-                invalid
+                "{invalid:?} should be rejected"
             );
         }
     }

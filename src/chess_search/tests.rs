@@ -18,13 +18,13 @@ use common::bitboard::*;
 use super::implementation::ChessEvaluator;
 use super::*;
 use crate::alpha_beta_searcher::{Evaluator, SearchContext};
+use crate::board::Board;
 use crate::board::castle_rights::CastleRights;
 use crate::board::color::Color;
 use crate::board::piece::Piece;
-use crate::board::Board;
+use crate::chess_move::ChessMove;
 use crate::chess_move::capture::Capture;
 use crate::chess_move::standard::StandardChessMove;
-use crate::chess_move::ChessMove;
 use crate::{check_move, checkmate_move, chess_position, std_move};
 
 #[test]
@@ -52,8 +52,7 @@ fn test_find_mate_in_1_white() {
     ];
     assert!(
         valid_checkmates.contains(&chess_move),
-        "{} does not lead to checkmate",
-        chess_move
+        "{chess_move} does not lead to checkmate"
     );
 }
 
@@ -83,8 +82,7 @@ fn test_find_mate_in_1_black() {
     ];
     assert!(
         valid_checkmates.contains(&chess_move),
-        "{} does not lead to checkmate",
-        chess_move
+        "{chess_move} does not lead to checkmate"
     );
 }
 
@@ -213,8 +211,7 @@ fn test_quiescence_with_captures() {
     // a static evaluation.
     assert!(
         position_count > 0,
-        "Quiescence should search positions (searched {} positions)",
-        position_count
+        "Quiescence should search positions (searched {position_count} positions)"
     );
 }
 
@@ -248,8 +245,7 @@ fn test_search_with_check_opportunities() {
     let position_count = context.searched_position_count();
     assert!(
         position_count > 0,
-        "Should search positions (searched {} positions)",
-        position_count
+        "Should search positions (searched {position_count} positions)"
     );
 }
 
@@ -297,13 +293,11 @@ fn test_transposition_table_chess_positions() {
     // avoiding redundant evaluation work.
     assert!(
         first_count > 0,
-        "First search should explore positions (searched {})",
-        first_count
+        "First search should explore positions (searched {first_count})"
     );
     assert!(
         second_count < first_count,
-        "Second search should explore fewer positions due to TT cutoffs (first: {}, second: {}), demonstrating TT reuse",
-        first_count, second_count
+        "Second search should explore fewer positions due to TT cutoffs (first: {first_count}, second: {second_count}), demonstrating TT reuse"
     );
 }
 
@@ -335,8 +329,7 @@ fn test_killer_moves_chess_positions() {
     // We verify the mechanism works even if not all plies have killers
     assert!(
         position_count > 0,
-        "Should search positions (searched {})",
-        position_count
+        "Should search positions (searched {position_count})"
     );
 
     // Verification: This test verifies killer moves are stored and retrieved correctly.
@@ -487,8 +480,7 @@ fn test_null_move_pruning_fires_in_middlegame() {
     );
     assert!(
         cutoffs > 0,
-        "NMP should achieve cutoffs in middlegame (got 0 cutoffs from {} attempts)",
-        attempts
+        "NMP should achieve cutoffs in middlegame (got 0 cutoffs from {attempts} attempts)"
     );
 }
 
@@ -517,8 +509,7 @@ fn test_null_move_preserves_mate_finding() {
     ];
     assert!(
         valid_checkmates.contains(&chess_move),
-        "NMP should not prevent finding checkmate: got {}",
-        chess_move
+        "NMP should not prevent finding checkmate: got {chess_move}"
     );
 }
 
@@ -823,8 +814,7 @@ fn test_check_extension_finds_deeper_mate() {
     // Engine should find a winning/mating score
     assert!(
         score > 900,
-        "Check extension should help find forced mate, got score {}",
-        score
+        "Check extension should help find forced mate, got score {score}"
     );
     // Check extensions should have fired during the search
     assert!(
@@ -882,8 +872,7 @@ fn test_check_extension_skips_speculative_pruning_when_in_check() {
     let score = context.last_score().unwrap();
     assert!(
         score.abs() < 10000,
-        "Score should be reasonable, got {}",
-        score
+        "Score should be reasonable, got {score}"
     );
     assert!(
         context.check_extension_count() > 0,

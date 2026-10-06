@@ -5,17 +5,17 @@ use std::io::{self, Write};
 
 use crossterm::event::{self, Event};
 use crossterm::{cursor, execute, terminal};
+use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::widgets::{Block, Borders, Paragraph};
-use ratatui::Terminal;
 
 use crate::board::color::Color;
 use crate::chess_move::ChessMove;
 use crate::game::engine::Engine;
 use crate::move_generator::GameEnding;
-use crate::tui::board_widget::BoardWidget;
 use crate::tui::Theme;
+use crate::tui::board_widget::BoardWidget;
 
 /// Game state information for rendering
 struct GameState<'a> {

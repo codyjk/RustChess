@@ -14,18 +14,18 @@
 
 use common::bitboard::{Bitboard, *};
 use rayon::prelude::*;
-use smallvec::{smallvec, SmallVec};
+use smallvec::{SmallVec, smallvec};
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
 use super::rules::{player_is_in_check, player_is_in_checkmate};
 use super::targets::{
-    generate_pawn_attack_targets, generate_pawn_move_targets, PieceTargetList, PinInfo, Targets,
+    PieceTargetList, PinInfo, Targets, generate_pawn_attack_targets, generate_pawn_move_targets,
 };
+use crate::board::Board;
 use crate::board::castle_rights::CastleRights;
 use crate::board::color::Color;
 use crate::board::piece::Piece;
-use crate::board::Board;
 use crate::chess_move::capture::Capture;
 use crate::chess_move::castle::CastleChessMove;
 use crate::chess_move::chess_move::ChessMove;
@@ -1471,8 +1471,7 @@ mod tests {
             let from = chess_move.from_square();
             assert!(
                 from == E4,
-                "In double check, only king moves should be generated, found move from {:?}",
-                from
+                "In double check, only king moves should be generated, found move from {from:?}"
             );
         }
 
@@ -1688,8 +1687,7 @@ mod tests {
         // Stockfish says only h7h8 is legal (Kh8)
         assert!(
             !uci_moves.contains(&"f6f5".to_string()),
-            "f6f5 should be illegal when in check from Qg6. Got: {:?}",
-            uci_moves
+            "f6f5 should be illegal when in check from Qg6. Got: {uci_moves:?}"
         );
     }
 
@@ -1709,8 +1707,7 @@ mod tests {
         // f8f7 should be illegal (queen pinned to king along rank 8)
         assert!(
             !uci_moves.contains(&"f8f7".to_string()),
-            "f8f7 should be illegal (queen pinned to king by Qh8). Got: {:?}",
-            uci_moves
+            "f8f7 should be illegal (queen pinned to king by Qh8). Got: {uci_moves:?}"
         );
     }
 }

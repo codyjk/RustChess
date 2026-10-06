@@ -68,8 +68,8 @@
 //! eliminate lock contention.
 
 use std::cmp::{max, min};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use log::debug;
@@ -603,13 +603,13 @@ where
     let mut placed = 0;
 
     // Move PV to front (highest priority)
-    if let Some(pv) = pv_move {
-        if let Some(pos) = moves.iter().position(|m| m == pv) {
-            if pos > 0 {
-                moves[0..=pos].rotate_right(1);
-            }
-            placed += 1;
+    if let Some(pv) = pv_move
+        && let Some(pos) = moves.iter().position(|m| m == pv)
+    {
+        if pos > 0 {
+            moves[0..=pos].rotate_right(1);
         }
+        placed += 1;
     }
 
     // Move killers to front after PV
@@ -715,23 +715,21 @@ where
             context
                 .transposition_table
                 .probe_with_move(hash, depth, i16::MIN, i16::MAX)
+            && candidates.as_ref().iter().any(|c| c == mv)
         {
-            if candidates.as_ref().iter().any(|c| c == mv) {
-                debug!("Using transposition table hit at depth {depth}");
-                best_move = Some(mv.clone());
-                best_score = score;
-                // Continue to next depth to ensure we search to target_depth
-                continue;
-            }
+            debug!("Using transposition table hit at depth {depth}");
+            best_move = Some(mv.clone());
+            best_score = score;
+            // Continue to next depth to ensure we search to target_depth
+            continue;
         }
 
         // Reorder moves: prioritize best move from previous iteration
-        if let Some(ref prev_best) = best_move {
-            if let Some(pos) = candidates.as_mut().iter().position(|m| m == prev_best) {
-                if pos > 0 {
-                    candidates.as_mut()[0..=pos].rotate_right(1);
-                }
-            }
+        if let Some(ref prev_best) = best_move
+            && let Some(pos) = candidates.as_mut().iter().position(|m| m == prev_best)
+            && pos > 0
+        {
+            candidates.as_mut()[0..=pos].rotate_right(1);
         }
 
         // Aspiration window: use narrow window around previous score at depth 4+
@@ -1130,11 +1128,11 @@ where
         // Only apply if max_gain is reasonable (not i16::MAX which means no pruning)
         if max_gain < i16::MAX {
             // Even if we gain the maximum possible (e.g., capture queen), we still can't reach alpha
-            if let Some(optimistic_score) = stand_pat.checked_add(max_gain) {
-                if optimistic_score < alpha {
-                    // All remaining moves are futile
-                    break;
-                }
+            if let Some(optimistic_score) = stand_pat.checked_add(max_gain)
+                && optimistic_score < alpha
+            {
+                // All remaining moves are futile
+                break;
             }
         }
 
@@ -1483,29 +1481,30 @@ where
             // Futility pruning: skip quiet moves at shallow depths that can't
             // possibly raise the score to alpha (maximizing) or lower it to
             // beta (minimizing).
-            if do_futility && !is_tactical {
-                if let (Some(eval), Some(margin)) = (static_eval, futility_margin) {
-                    context.increment_fp_attempts();
-                    let dominated = if maximizing_player {
-                        eval.saturating_add(margin) <= alpha
-                    } else {
-                        eval.saturating_sub(margin) >= beta
-                    };
-                    if dominated {
-                        context.increment_fp_cutoffs();
-                        continue;
-                    }
+            if do_futility
+                && !is_tactical
+                && let (Some(eval), Some(margin)) = (static_eval, futility_margin)
+            {
+                context.increment_fp_attempts();
+                let dominated = if maximizing_player {
+                    eval.saturating_add(margin) <= alpha
+                } else {
+                    eval.saturating_sub(margin) >= beta
+                };
+                if dominated {
+                    context.increment_fp_cutoffs();
+                    continue;
                 }
             }
 
             // Late Move Pruning (LMP): at shallow depths, skip late quiet moves
             // entirely once we've searched enough moves.
-            if !in_check && !is_tactical {
-                if let Some(threshold) = evaluator.lmp_threshold(depth) {
-                    if move_count > threshold {
-                        continue;
-                    }
-                }
+            if !in_check
+                && !is_tactical
+                && let Some(threshold) = evaluator.lmp_threshold(depth)
+                && move_count > threshold
+            {
+                continue;
             }
 
             let do_lmr = depth >= 3 && move_count > 3 && !is_tactical && !in_check;

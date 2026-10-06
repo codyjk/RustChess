@@ -6,11 +6,11 @@ use tracing::instrument;
 
 use super::chess_move_effect::ChessMoveEffect;
 use super::traits::ChessMoveType;
+use crate::board::Board;
 use crate::board::castle_rights::CastleRights;
 use crate::board::color::Color;
 use crate::board::error::BoardError;
 use crate::board::piece::Piece;
-use crate::board::Board;
 
 /// Represents a castle move in chess.
 #[derive(Clone, Eq)]

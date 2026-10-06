@@ -34,7 +34,7 @@ impl From<u8> for Color {
         match value {
             0 => Color::Black,
             1 => Color::White,
-            _ => panic!("Invalid color value: {} (must be 0 or 1)", value),
+            _ => panic!("Invalid color value: {value} (must be 0 or 1)"),
         }
     }
 }

@@ -62,7 +62,7 @@ Three-layer design separating generic search from chess-specific logic:
 - **Module structure**: `mod.rs` files contain only declarations/re-exports, no implementation
 - **Module docstrings**: `//!` comment required at top of all module and implementation files
 - **Max line width**: 100 characters
-- **Edition**: 2018
+- **Edition**: 2024 (all 3 packages; `rustfmt.toml` uses the same edition)
 - **Pre-commit hook**: `.githooks/pre-commit` runs `make lint`. `make setup` installs it.
 
 ## Performance Testing

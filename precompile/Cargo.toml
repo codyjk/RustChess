@@ -2,7 +2,9 @@
 name = "precompile"
 version = "0.1.0"
 authors = ["Cody Joseph Krainock <8145889+codyjk@users.noreply.github.com>"]
-edition = "2018"
+edition = "2024"
+# Let chains need Rust 1.88. rust-toolchain.toml pins the toolchain that CI uses.
+rust-version = "1.88"
 publish = false
 
 [dependencies]

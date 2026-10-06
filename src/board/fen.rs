@@ -3,13 +3,13 @@
 use common::bitboard::Square;
 use thiserror::Error;
 
+use super::Board;
 use super::castle_rights::CastleRights;
 use super::color::Color;
 use super::error::BoardError;
 use super::fullmove_number::FullmoveNumber;
 use super::halfmove_clock::HalfmoveClock;
 use super::piece::Piece;
-use super::Board;
 
 #[derive(Error, Debug)]
 pub enum FenParseError {
@@ -174,7 +174,7 @@ fn parse_castle_rights(board: &mut Board, castle_rights: &str) -> FenResult<()> 
                 _ => {
                     return Err(FenParseError::InvalidCastlingRights {
                         invalid_castling: c,
-                    })
+                    });
                 }
             };
     }

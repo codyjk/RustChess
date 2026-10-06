@@ -2,8 +2,8 @@ use std::str::FromStr;
 use std::time::{Duration, SystemTime};
 
 use crate::alpha_beta_searcher::SearchContext;
-use crate::board::color::Color;
 use crate::board::Board;
+use crate::board::color::Color;
 use crate::chess_search::search_best_move;
 use crate::diagnostics::memory_profiler::MemoryProfiler;
 use crate::move_generator::MoveGenerator;

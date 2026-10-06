@@ -106,17 +106,9 @@ impl Evaluator<NimState> for NimEvaluator {
         } else {
             // pile % 4 == 0 is a losing position for the player to move
             if state.pile.is_multiple_of(4) {
-                if state.is_player_one_turn {
-                    -100
-                } else {
-                    100
-                }
+                if state.is_player_one_turn { -100 } else { 100 }
             } else {
-                if state.is_player_one_turn {
-                    100
-                } else {
-                    -100
-                }
+                if state.is_player_one_turn { 100 } else { -100 }
             }
         }
     }
@@ -224,7 +216,7 @@ fn test_nim_exhaustive_winning_positions() {
             &NoOpMoveOrderer,
         );
 
-        assert!(result.is_ok(), "Should find a move for pile size {}", pile);
+        assert!(result.is_ok(), "Should find a move for pile size {pile}");
 
         let best_move = result.unwrap();
         let remaining = pile - best_move.take;
@@ -329,9 +321,7 @@ fn test_transposition_table_reduces_search_count() {
 
     assert!(
         second_count <= first_count,
-        "Second search ({}) should explore fewer or equal positions than first ({}) due to TT",
-        second_count,
-        first_count
+        "Second search ({second_count}) should explore fewer or equal positions than first ({first_count}) due to TT"
     );
 }
 
@@ -378,12 +368,11 @@ struct OrderedNimMoveOrderer {
 
 impl MoveOrderer<NimState, NimMove> for OrderedNimMoveOrderer {
     fn order_moves(&self, moves: &mut [NimMove], _state: &NimState) {
-        if let Some(ref preferred) = self.preferred_move {
-            if let Some(pos) = moves.iter().position(|m| m == preferred) {
-                if pos > 0 {
-                    moves[0..=pos].rotate_right(1);
-                }
-            }
+        if let Some(ref preferred) = self.preferred_move
+            && let Some(pos) = moves.iter().position(|m| m == preferred)
+            && pos > 0
+        {
+            moves[0..=pos].rotate_right(1);
         }
     }
 }
@@ -423,9 +412,7 @@ fn test_move_ordering_pv_move_prioritized() {
     // may vary. The important thing is that both searches work correctly.
     assert!(
         first_count > 0 && second_count > 0,
-        "Both searches should explore positions ({} and {})",
-        first_count,
-        second_count
+        "Both searches should explore positions ({first_count} and {second_count})"
     );
 }
 
@@ -597,8 +584,7 @@ fn test_quiescence_depth_limit() {
     let position_count = context.searched_position_count();
     assert!(
         position_count < 1000,
-        "Quiescence depth limit should prevent explosion (searched {} positions)",
-        position_count
+        "Quiescence depth limit should prevent explosion (searched {position_count} positions)"
     );
 }
 
@@ -676,11 +662,7 @@ fn test_alpha_beta_beta_cutoff_first_move() {
                     1000
                 }
             } else {
-                if state.is_player_one_turn {
-                    200
-                } else {
-                    -200
-                }
+                if state.is_player_one_turn { 200 } else { -200 }
             }
         }
     }
@@ -727,9 +709,7 @@ fn test_alpha_beta_beta_cutoff_first_move() {
     // Allow ±5 variance due to non-deterministic test ordering and pruning interaction effects
     assert!(
         second_count <= first_count + 5,
-        "High scores should enable more beta cutoffs ({} vs {})",
-        second_count,
-        first_count
+        "High scores should enable more beta cutoffs ({second_count} vs {first_count})"
     );
 }
 
@@ -943,11 +923,7 @@ fn test_quiescence_beta_cutoff() {
                     1000
                 }
             } else {
-                if state.is_player_one_turn {
-                    500
-                } else {
-                    -500
-                }
+                if state.is_player_one_turn { 500 } else { -500 }
             }
         }
     }
@@ -1394,17 +1370,9 @@ fn test_alpha_beta_best_move_is_last() {
                 }
             } else {
                 if state.pile == 1 {
-                    if state.is_player_one_turn {
-                        200
-                    } else {
-                        -200
-                    }
+                    if state.is_player_one_turn { 200 } else { -200 }
                 } else {
-                    if state.is_player_one_turn {
-                        100
-                    } else {
-                        -100
-                    }
+                    if state.is_player_one_turn { 100 } else { -100 }
                 }
             }
         }
@@ -1444,17 +1412,9 @@ fn test_alpha_beta_best_move_is_first() {
                 }
             } else {
                 if state.pile == 2 {
-                    if state.is_player_one_turn {
-                        200
-                    } else {
-                        -200
-                    }
+                    if state.is_player_one_turn { 200 } else { -200 }
                 } else {
-                    if state.is_player_one_turn {
-                        100
-                    } else {
-                        -100
-                    }
+                    if state.is_player_one_turn { 100 } else { -100 }
                 }
             }
         }
@@ -1541,11 +1501,7 @@ fn test_quiescence_alpha_update() {
                     1000
                 }
             } else {
-                if state.is_player_one_turn {
-                    50
-                } else {
-                    -50
-                }
+                if state.is_player_one_turn { 50 } else { -50 }
             }
         }
     }
@@ -1659,8 +1615,7 @@ fn test_iterative_deepening_tt_hit_skip() {
     let tt_hits = context.tt_hits();
     assert!(
         tt_hits > 0,
-        "Iterative deepening should have TT hits from depth reuse (got {})",
-        tt_hits
+        "Iterative deepening should have TT hits from depth reuse (got {tt_hits})"
     );
 }
 
@@ -1887,10 +1842,10 @@ fn test_killer_move_no_reorder_if_first() {
     // Manual reordering logic (simulating what happens in alpha_beta_minimax)
     let killers = context.get_killers(2);
     for killer in killers.iter().flatten().rev() {
-        if let Some(pos) = moves.iter().position(|m| m == killer) {
-            if pos > 0 {
-                moves[0..=pos].rotate_right(1);
-            }
+        if let Some(pos) = moves.iter().position(|m| m == killer)
+            && pos > 0
+        {
+            moves[0..=pos].rotate_right(1);
         }
     }
 
@@ -1988,8 +1943,7 @@ fn test_tt_bound_type_correctness() {
     let tt_hits = context.tt_hits();
     assert!(
         tt_hits > 0,
-        "TT should have hits, indicating bound types stored and used correctly (got {} hits)",
-        tt_hits
+        "TT should have hits, indicating bound types stored and used correctly (got {tt_hits} hits)"
     );
 
     // From 9, optimal move should leave 8 (divisible by 4) - losing position for opponent
@@ -2029,10 +1983,10 @@ fn test_move_reordering_pv_already_first() {
     let moves_before = moves.clone();
 
     // Simulate PV reordering
-    if let Some(pos) = moves.iter().position(|m| m == &first_result) {
-        if pos > 0 {
-            moves[0..=pos].rotate_right(1);
-        }
+    if let Some(pos) = moves.iter().position(|m| m == &first_result)
+        && pos > 0
+    {
+        moves[0..=pos].rotate_right(1);
     }
 
     assert_eq!(
@@ -2054,10 +2008,10 @@ fn test_move_reordering_killer_equals_pv() {
     let mut moves = [NimMove { take: 2 }, pv_move.clone(), NimMove { take: 3 }];
 
     // Reorder with PV
-    if let Some(pos) = moves.iter().position(|m| m == &pv_move) {
-        if pos > 0 {
-            moves[0..=pos].rotate_right(1);
-        }
+    if let Some(pos) = moves.iter().position(|m| m == &pv_move)
+        && pos > 0
+    {
+        moves[0..=pos].rotate_right(1);
     }
 
     // Try to reorder with killer (should skip since it's same as PV)
@@ -2067,11 +2021,11 @@ fn test_move_reordering_killer_equals_pv() {
             // Should not reorder again
             continue;
         }
-        if let Some(pos) = moves.iter().position(|m| m == killer) {
-            if pos > 1 {
-                // Start from 1 since PV is at 0
-                moves[1..=pos].rotate_right(1);
-            }
+        if let Some(pos) = moves.iter().position(|m| m == killer)
+            && pos > 1
+        {
+            // Start from 1 since PV is at 0
+            moves[1..=pos].rotate_right(1);
         }
     }
 
@@ -2113,10 +2067,10 @@ fn test_move_reordering_multiple_killers() {
 
     // Simulate killer reordering (without PV)
     for killer in killers.iter().flatten().rev() {
-        if let Some(pos) = moves.iter().position(|m| m == killer) {
-            if pos > 0 {
-                moves[0..=pos].rotate_right(1);
-            }
+        if let Some(pos) = moves.iter().position(|m| m == killer)
+            && pos > 0
+        {
+            moves[0..=pos].rotate_right(1);
         }
     }
 
@@ -2404,9 +2358,7 @@ fn test_search_with_time_limit_searches_fewer_nodes() {
 
     assert!(
         limited_nodes <= unlimited_nodes,
-        "Time-limited search ({} nodes) should search no more than unlimited ({} nodes)",
-        limited_nodes,
-        unlimited_nodes
+        "Time-limited search ({limited_nodes} nodes) should search no more than unlimited ({unlimited_nodes} nodes)"
     );
 }
 
@@ -2534,8 +2486,6 @@ fn test_soft_limit_stops_between_depths() {
 
     assert!(
         limited_nodes < unlimited_nodes,
-        "Soft limit should cause fewer nodes ({} vs {})",
-        limited_nodes,
-        unlimited_nodes
+        "Soft limit should cause fewer nodes ({limited_nodes} vs {unlimited_nodes})"
     );
 }

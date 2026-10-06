@@ -34,15 +34,14 @@ impl Stockfish {
         loop {
             let line = self.read_line()?;
             // Parse: option name UCI_Elo type spin default 1320 min 1320 max 3190
-            if line.starts_with("option name UCI_Elo") {
-                if let Some(min_val) = line
+            if line.starts_with("option name UCI_Elo")
+                && let Some(min_val) = line
                     .split_whitespace()
                     .skip_while(|&w| w != "min")
                     .nth(1)
                     .and_then(|s| s.parse::<u32>().ok())
-                {
-                    self.min_elo = min_val;
-                }
+            {
+                self.min_elo = min_val;
             }
             if line == "uciok" {
                 break;

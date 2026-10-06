@@ -110,11 +110,7 @@ impl<M: Clone + Send + Sync> TranspositionTable<M> {
     fn verification_key(hash: u64) -> u32 {
         // Ensure key is never 0 (reserved for empty entries)
         let key = (hash >> 32) as u32;
-        if key == 0 {
-            1
-        } else {
-            key
-        }
+        if key == 0 { 1 } else { key }
     }
 
     pub fn store(

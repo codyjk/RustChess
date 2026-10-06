@@ -8,9 +8,9 @@ use super::capture::Capture;
 use super::chess_move_effect::ChessMoveEffect;
 use super::standard::StandardChessMove;
 use super::traits::ChessMoveType;
+use crate::board::Board;
 use crate::board::error::BoardError;
 use crate::board::piece::Piece;
-use crate::board::Board;
 
 /// Represents a pawn promotion chess move. The board logic is implemented as
 /// a superset of a standard pawn move, but at the end, the pawn is replaced

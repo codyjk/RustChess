@@ -7,6 +7,6 @@ pub mod targets;
 
 pub use generator::{ChessMoveList, MoveGenerator, PAWN_PROMOTIONS};
 pub use rules::{
-    current_player_is_in_check, game_ending, player_is_in_check, player_is_in_checkmate, GameEnding,
+    GameEnding, current_player_is_in_check, game_ending, player_is_in_check, player_is_in_checkmate,
 };
 pub use targets::{PieceTarget, PieceTargetList, Targets};
