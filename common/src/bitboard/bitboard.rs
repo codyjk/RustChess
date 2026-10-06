@@ -1,10 +1,8 @@
 use core::fmt;
-use std::{
-    fmt::{Display, Formatter},
-    ops::{
-        Add, BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, Not, Shl, ShlAssign,
-        Shr, ShrAssign, Sub,
-    },
+use std::fmt::{Display, Formatter};
+use std::ops::{
+    Add, BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, Not, Shl, ShlAssign, Shr,
+    ShrAssign, Sub,
 };
 
 use crate::bitboard::square::Square;
@@ -175,7 +173,7 @@ impl Not for Bitboard {
 }
 
 impl Display for Bitboard {
-    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let mut result = String::new();
         for rank in (0..8).rev() {
             for file in 0..8 {
@@ -185,6 +183,6 @@ impl Display for Bitboard {
             }
             result.push('\n');
         }
-        write!(f, "{}", result)
+        write!(f, "{result}")
     }
 }

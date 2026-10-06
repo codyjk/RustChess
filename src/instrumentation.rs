@@ -15,8 +15,10 @@ use tracing_subscriber::Layer;
 
 /// Thread-local timing data to minimize cross-thread contention.
 /// Each thread has its own HashMap with no lock during hot path access.
-static THREAD_TIMING_DATA: LazyLock<ThreadLocal<Mutex<HashMap<String, (u64, u64)>>>> =
-    LazyLock::new(ThreadLocal::new);
+static THREAD_TIMING_DATA: LazyLock<TimingData> = LazyLock::new(ThreadLocal::new);
+
+/// Per-thread map from span name to (call count, total nanoseconds).
+type TimingData = ThreadLocal<Mutex<HashMap<String, (u64, u64)>>>;
 
 /// Custom tracing layer that collects timing statistics for each instrumented span.
 struct TimingLayer;
@@ -55,7 +57,7 @@ where
 /// Respects RUST_LOG environment variable:
 /// - "off" or unset: Silent mode, only collect timing data
 /// - Any other value: Verbose mode, print span events
-pub fn init_tracing() {
+pub(crate) fn init_tracing() {
     use tracing_subscriber::EnvFilter;
 
     let timing_layer = TimingLayer;
@@ -92,7 +94,7 @@ pub fn init_tracing() {
 /// - Total call count
 /// - Total time in milliseconds
 /// - Average time per call in microseconds
-pub fn print_timing_statistics() {
+pub(crate) fn print_timing_statistics() {
     // Aggregate data from all threads
     let mut aggregated: HashMap<String, (u64, u64)> = HashMap::new();
 
@@ -131,10 +133,7 @@ pub fn print_timing_statistics() {
             let avg_micros = (*total_nanos as f64 / *count as f64) / 1_000.0;
             grand_total_nanos += total_nanos;
 
-            eprintln!(
-                "{:<40} {:>12} {:>12.2} {:>12.2}",
-                name, count, total_ms, avg_micros
-            );
+            eprintln!("{name:<40} {count:>12} {total_ms:>12.2} {avg_micros:>12.2}");
         }
     }
 

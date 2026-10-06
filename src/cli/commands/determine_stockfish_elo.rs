@@ -6,7 +6,7 @@ use structopt::StructOpt;
 use super::Command;
 
 #[derive(StructOpt)]
-pub struct DetermineStockfishEloArgs {
+pub(crate) struct DetermineStockfishEloArgs {
     #[structopt(short, long, default_value = "4")]
     pub depth: u8,
     #[structopt(short, long, default_value = "1320")]

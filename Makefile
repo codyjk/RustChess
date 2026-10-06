@@ -1,25 +1,34 @@
-.PHONY: help setup install build dev test nextest perft deps bench fmt fmt-check clippy clean clean-cache watch play benchmark-alpha-beta profile lint pre-commit ci info
+.PHONY: help setup toolchains install build dev test nextest perft deps modules typos bench fmt fmt-check clippy clean clean-cache watch play benchmark-alpha-beta profile lint pre-commit ci info
 
 # Build for the CPU of this machine. CI sets NATIVE_FLAGS to empty, because a cached
 # native binary can fail on a runner with a different CPU.
 NATIVE_FLAGS := RUSTFLAGS="-C target-cpu=native"
 
 # Cargo tools that `make setup` installs.
-CARGO_TOOLS := samply cargo-nextest cargo-machete cargo-deny
+CARGO_TOOLS := samply cargo-nextest cargo-machete cargo-deny typos-cli@1.50.3 taplo-cli@0.10.0
+
+# Pinned nightly toolchain. rustfmt needs it to group and merge imports.
+NIGHTLY := nightly-2026-10-01
+# Nightly-only rustfmt options. The Makefile passes them here, not in rustfmt.toml, so
+# that stable rustfmt (for example in an editor) does not warn about them.
+RUSTFMT_NIGHTLY_OPTIONS := --config group_imports=StdExternalCrate,imports_granularity=Module
 
 # Expected perft result at depth 5. Use it to check that move generation is correct.
 PERFT_DEPTH_5 := 129421093
 
 .DEFAULT_GOAL := install
 
-setup: ## Install the pinned toolchain, the cargo tools, and the git hook
-	rustup toolchain install
+setup: toolchains ## Install the pinned toolchains, the cargo tools, and the git hook
 	@if command -v cargo-binstall >/dev/null 2>&1; then \
 		cargo binstall --no-confirm --locked --disable-strategies quick-install $(CARGO_TOOLS); \
 	else \
 		cargo install --locked $(CARGO_TOOLS); \
 	fi
 	git config core.hooksPath .githooks
+
+toolchains: ## Install the stable toolchain from rust-toolchain.toml and the pinned nightly
+	rustup toolchain install
+	rustup toolchain install $(NIGHTLY) --profile minimal --component rustfmt
 
 install: ## Build with native CPU optimizations and install to ~/.cargo/bin
 	$(NATIVE_FLAGS) cargo install --path . --locked
@@ -31,11 +40,11 @@ build: ## Build release with native CPU optimizations (no install)
 dev: ## Build development version
 	cargo build
 
-test: ## Run all tests
-	cargo test
+test: ## Run all tests in the workspace
+	cargo test --workspace
 
 nextest: ## Run all tests with cargo-nextest (does not run doc tests)
-	cargo nextest run
+	cargo nextest run --workspace
 
 perft: ## Check the perft count at depth 5
 	@$(NATIVE_FLAGS) cargo run --release --quiet -- count-positions --depth 5 | tail -n 1 \
@@ -49,16 +58,25 @@ deps: ## Check for unused dependencies, advisories, licenses, and sources
 bench: ## Run benchmarks
 	cargo bench
 
-fmt: ## Format code in all packages (chess, common, precompile)
-	cargo fmt --all
+fmt: ## Format Rust code in all packages (with nightly import grouping) and TOML files
+	cargo +$(NIGHTLY) fmt --all -- $(RUSTFMT_NIGHTLY_OPTIONS)
+	RUST_LOG=warn taplo fmt
 
-fmt-check: ## Check formatting in all packages
-	cargo fmt --all -- --check
+fmt-check: ## Check the format of Rust code and TOML files
+	cargo +$(NIGHTLY) fmt --all -- --check $(RUSTFMT_NIGHTLY_OPTIONS)
+	RUST_LOG=warn taplo fmt --check
 
-clippy: ## Run clippy on the library, binaries, and tests
-	cargo clippy --lib --bins --tests -- -D warnings
+clippy: ## Run clippy on the workspace, with default features and with all features
+	cargo clippy --workspace --lib --bins --tests -- -D warnings
+	cargo clippy --workspace --all-features --lib --bins --tests -- -D warnings
 
-lint: fmt-check clippy ## Run format check and clippy
+typos: ## Check spelling in code and docs
+	typos
+
+modules: ## Check for source files that no module declares
+	./scripts/check-orphans.sh
+
+lint: fmt-check clippy typos modules ## Run format checks, clippy, the spell check, and the orphan check
 
 clean: ## Clean build artifacts
 	cargo clean

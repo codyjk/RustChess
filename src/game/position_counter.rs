@@ -55,8 +55,7 @@ pub fn run_count_positions(depth: u8, strategy: CountPositionsStrategy) {
         total_duration += duration;
 
         println!(
-            "depth: {}, positions: {}, positions per second: {}",
-            depth, count, positions_per_second
+            "depth: {depth}, positions: {count}, positions per second: {positions_per_second}"
         );
     }
 

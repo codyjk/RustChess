@@ -4,12 +4,12 @@
 //! including full move generation and individual components where possible.
 //! Results are used to track before/after performance improvements.
 
-use chess::board::{castle_rights::CastleRights, color::Color, Board};
+use chess::board::castle_rights::CastleRights;
+use chess::board::color::Color;
+use chess::board::Board;
 use chess::chess_position;
-use chess::move_generator::{
-    targets::{generate_pawn_attack_targets, generate_pawn_move_targets},
-    MoveGenerator, PieceTargetList, Targets,
-};
+use chess::move_generator::targets::{generate_pawn_attack_targets, generate_pawn_move_targets};
+use chess::move_generator::{MoveGenerator, PieceTargetList, Targets};
 use chess::prelude::Piece;
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
 

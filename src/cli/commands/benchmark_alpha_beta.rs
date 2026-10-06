@@ -6,7 +6,7 @@ use structopt::StructOpt;
 use super::Command;
 
 #[derive(StructOpt)]
-pub struct BenchmarkAlphaBetaArgs {
+pub(crate) struct BenchmarkAlphaBetaArgs {
     #[structopt(short, long, default_value = "4")]
     pub depth: u8,
     #[structopt(short, long)]

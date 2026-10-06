@@ -3,7 +3,6 @@ use std::io::{BufWriter, Write};
 
 use common::bitboard::bitboard::Bitboard;
 use common::bitboard::square::Square;
-
 use log::debug;
 
 use crate::random_number_generator::generate_random_u64;
@@ -13,7 +12,7 @@ use crate::random_number_generator::generate_random_u64;
 // The approach here is largely based off of that post.
 
 /// Represents a piece that slides any number of squares on a board - a rook
-/// or a bishop, each of which can move in 4 directions (as repressented by move_offsets).
+/// or a bishop, each of which can move in 4 directions (as represented by move_offsets).
 /// A queen's moveset is the union of a rook's and a bishop's.
 struct SlidingPiece {
     move_offsets: [(i8, i8); 4],
@@ -151,15 +150,14 @@ fn find_and_write_magics(
 ) -> std::io::Result<()> {
     writeln!(
         out,
-        "pub const {}_MAGICS: &[MagicEntry; 64] = &[",
-        sliding_piece_name
+        "pub const {sliding_piece_name}_MAGICS: &[MagicEntry; 64] = &["
     )?;
     let mut total_table_size = 0;
     for square_i in 0..64 {
         let square = Bitboard(1) << square_i;
-        debug!("Finding magic for square: {:?}", square);
+        debug!("Finding magic for square: {square:?}");
         let index_bits = sliding_piece.relevant_blockers(square).popcnt() as u8;
-        debug!("Index bits: {}", index_bits);
+        debug!("Index bits: {index_bits}");
         let (entry, table) = find_magic(sliding_piece, square, index_bits);
         // In the final move generator, each table is concatenated into one contiguous table
         // for convenience, so an offset is added to denote the start of each segment.
@@ -173,8 +171,7 @@ fn find_and_write_magics(
     writeln!(out, "];")?;
     writeln!(
         out,
-        "pub const {}_TABLE_SIZE: usize = {};",
-        sliding_piece_name, total_table_size
+        "pub const {sliding_piece_name}_TABLE_SIZE: usize = {total_table_size};"
     )?;
     Ok(())
 }

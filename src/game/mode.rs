@@ -1,9 +1,10 @@
+use std::time::Duration;
+
 use crate::board::color::Color;
 use crate::chess_move::chess_move::ChessMove;
 use crate::game::display::GameDisplay;
 use crate::game::engine::Engine;
 use crate::input_handler::{parse_move_input, MoveInput};
-use std::time::Duration;
 
 pub trait GameMode {
     fn get_move(&self, current_turn: Color) -> Option<MoveInput>;
@@ -53,7 +54,7 @@ impl GameMode for HumanVsComputer {
             stats.depth,
             stats
                 .last_search_duration
-                .map_or("-".to_string(), |d| format!("{:?}", d))
+                .map_or("-".to_string(), |d| format!("{d:?}"))
         );
         let opening_name = engine.get_book_line_name();
         ui.render_game_state(
@@ -93,7 +94,7 @@ impl GameMode for ComputerVsComputer {
             stats.depth,
             stats
                 .last_search_duration
-                .map_or("-".to_string(), |d| format!("{:?}", d))
+                .map_or("-".to_string(), |d| format!("{d:?}"))
         );
         let opening_name = engine.get_book_line_name();
         ui.render_game_state(

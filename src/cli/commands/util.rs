@@ -6,8 +6,7 @@ use chess::game::action::{GameAction, GameMode};
 use chess::game::engine::EngineConfig;
 use chess::game::input_source::{ConditionalInput, EngineInput, HumanInput, InputSource};
 use chess::game::r#loop::GameLoop;
-use chess::game::renderer::GameRenderer;
-use chess::game::renderer::TuiRenderer;
+use chess::game::renderer::{GameRenderer, TuiRenderer};
 
 pub(crate) fn run_game_loop<I, R>(input_source: I, renderer: R, config: EngineConfig) -> GameAction
 where
@@ -49,7 +48,7 @@ pub(crate) fn run_game_with_mode_switching(
                 match TuiRenderer::new(Some(current_color)) {
                     Ok(renderer) => run_game_loop(input, renderer, config),
                     Err(e) => {
-                        eprintln!("Failed to initialize TUI: {}", e);
+                        eprintln!("Failed to initialize TUI: {e}");
                         std::process::exit(1);
                     }
                 }
@@ -61,7 +60,7 @@ pub(crate) fn run_game_with_mode_switching(
                 match TuiRenderer::new(None) {
                     Ok(renderer) => run_game_loop(input, renderer, config),
                     Err(e) => {
-                        eprintln!("Failed to initialize TUI: {}", e);
+                        eprintln!("Failed to initialize TUI: {e}");
                         std::process::exit(1);
                     }
                 }
@@ -73,7 +72,7 @@ pub(crate) fn run_game_with_mode_switching(
                 match TuiRenderer::new(None) {
                     Ok(renderer) => run_game_loop(input, renderer, config),
                     Err(e) => {
-                        eprintln!("Failed to initialize TUI: {}", e);
+                        eprintln!("Failed to initialize TUI: {e}");
                         std::process::exit(1);
                     }
                 }

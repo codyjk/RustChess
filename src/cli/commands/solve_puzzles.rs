@@ -5,7 +5,7 @@ use structopt::StructOpt;
 use super::Command;
 
 #[derive(StructOpt)]
-pub struct SolvePuzzlesArgs {
+pub(crate) struct SolvePuzzlesArgs {
     /// Only run puzzles for a specific tier (1=tactical, 2=strategic, 3=deep)
     #[structopt(short, long)]
     pub tier: Option<u8>,

@@ -1,17 +1,18 @@
 //! Chess-specific trait implementations for the alpha-beta search.
 
-use crate::alpha_beta_searcher::{
-    alpha_beta_search, Evaluator, GameMove, GameState, MoveCollection, MoveGenerator,
-    SearchContext, SearchError,
-};
-use crate::board::{error::BoardError, Board};
-use crate::chess_move::chess_move::ChessMove;
-use crate::move_generator::{ChessMoveList, MoveGenerator as ChessMoveGen};
-use crate::{evaluate, move_generator};
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
 use super::move_orderer::{clear_history, ChessMoveOrderer};
+use crate::alpha_beta_searcher::{
+    alpha_beta_search, Evaluator, GameMove, GameState, MoveCollection, MoveGenerator,
+    SearchContext, SearchError,
+};
+use crate::board::error::BoardError;
+use crate::board::Board;
+use crate::chess_move::chess_move::ChessMove;
+use crate::move_generator::{ChessMoveList, MoveGenerator as ChessMoveGen};
+use crate::{evaluate, move_generator};
 
 impl GameState for Board {
     #[inline]

@@ -3,10 +3,13 @@
 use common::bitboard::Square;
 use thiserror::Error;
 
-use super::{
-    castle_rights::CastleRights, color::Color, error::BoardError, fullmove_number::FullmoveNumber,
-    halfmove_clock::HalfmoveClock, piece::Piece, Board,
-};
+use super::castle_rights::CastleRights;
+use super::color::Color;
+use super::error::BoardError;
+use super::fullmove_number::FullmoveNumber;
+use super::halfmove_clock::HalfmoveClock;
+use super::piece::Piece;
+use super::Board;
 
 #[derive(Error, Debug)]
 pub enum FenParseError {
@@ -250,8 +253,9 @@ fn parse_fullmove_number(board: &mut Board, fullmove_number: &str) -> FenResult<
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use common::bitboard::bitboard::Bitboard;
+
+    use super::*;
 
     #[test]
     fn test_parse_starting_position() {

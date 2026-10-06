@@ -1,24 +1,21 @@
 //! Main TUI application state and rendering
 
+use std::fmt::Write as _;
 use std::io::{self, Write};
 
-use crossterm::{
-    cursor,
-    event::{self, Event, KeyCode},
-    execute, terminal,
-};
-use ratatui::{
-    backend::CrosstermBackend,
-    layout::{Constraint, Direction, Layout, Rect},
-    widgets::{Block, Borders, Paragraph},
-    Terminal,
-};
+use crossterm::event::{self, Event};
+use crossterm::{cursor, execute, terminal};
+use ratatui::backend::CrosstermBackend;
+use ratatui::layout::{Constraint, Direction, Layout, Rect};
+use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::Terminal;
 
 use crate::board::color::Color;
 use crate::chess_move::ChessMove;
 use crate::game::engine::Engine;
 use crate::move_generator::GameEnding;
-use crate::tui::{board_widget::BoardWidget, Theme};
+use crate::tui::board_widget::BoardWidget;
+use crate::tui::Theme;
 
 /// Game state information for rendering
 struct GameState<'a> {
@@ -53,7 +50,7 @@ impl TuiApp {
     /// Create a new TUI application
     pub fn new() -> io::Result<Self> {
         // Enable raw mode for proper keyboard event handling
-        crossterm::terminal::enable_raw_mode()?;
+        terminal::enable_raw_mode()?;
 
         // Setup terminal without alternate screen for compatibility with stdin input
         let stdout = io::stdout();
@@ -111,9 +108,9 @@ impl TuiApp {
 
     /// Render a single frame
     fn render_frame(
-        frame: &mut ratatui::Frame,
+        frame: &mut ratatui::Frame<'_>,
         engine: &Engine,
-        game_state: &GameState,
+        game_state: &GameState<'_>,
         theme: &Theme,
     ) {
         let size = frame.area();
@@ -143,10 +140,10 @@ impl TuiApp {
 
     /// Render the info panel with game details
     fn render_info_panel(
-        frame: &mut ratatui::Frame,
+        frame: &mut ratatui::Frame<'_>,
         area: Rect,
         engine: &Engine,
-        game_state: &GameState,
+        game_state: &GameState<'_>,
         theme: &Theme,
     ) {
         let mut info_text = String::new();
@@ -154,49 +151,51 @@ impl TuiApp {
 
         // Opening name with deviation info
         if let Some(opening) = game_state.opening_name {
-            info_text.push_str(&format!("Opening: {}", opening));
+            write!(info_text, "Opening: {opening}").unwrap();
             if let Some(deviation_move) = engine.opening_deviation_move() {
-                info_text.push_str(&format!(" (ended on move {})", deviation_move));
+                write!(info_text, " (ended on move {deviation_move})").unwrap();
             }
             info_text.push_str("\n\n");
         }
 
         // FEN
-        info_text.push_str(&format!("FEN: {}\n\n", engine.board().to_fen()));
+        write!(info_text, "FEN: {}\n\n", engine.board().to_fen()).unwrap();
 
         // Current turn
-        info_text.push_str(&format!("Turn: {}\n\n", game_state.current_turn));
+        write!(info_text, "Turn: {}\n\n", game_state.current_turn).unwrap();
 
         // Last move
         if let Some((_mv, notation)) = game_state.last_move {
-            info_text.push_str(&format!("Last Move: {}\n\n", notation));
+            write!(info_text, "Last Move: {notation}\n\n").unwrap();
         }
 
         // Engine stats
         let stats = engine.get_search_stats();
         info_text.push_str("Engine Stats:\n");
-        info_text.push_str(&format!("  Depth: {}\n", stats.depth));
+        writeln!(info_text, "  Depth: {}", stats.depth).unwrap();
 
         // Format large numbers with separators
         if stats.positions_searched > 0 {
-            info_text.push_str(&format!(
-                "  Nodes: {}\n",
+            writeln!(
+                info_text,
+                "  Nodes: {}",
                 format_number(stats.positions_searched as u64)
-            ));
+            )
+            .unwrap();
         } else {
             info_text.push_str("  Nodes: -\n");
         }
 
         // Show time or placeholder
         if let Some(duration) = stats.last_search_duration {
-            info_text.push_str(&format!("  Time: {:.2}s\n", duration.as_secs_f64()));
+            writeln!(info_text, "  Time: {:.2}s", duration.as_secs_f64()).unwrap();
         } else {
             info_text.push_str("  Time: -\n");
         }
 
         // Show score or placeholder
         if let Some(score) = stats.last_score {
-            info_text.push_str(&format!("  Score: {}\n\n", score));
+            write!(info_text, "  Score: {score}\n\n").unwrap();
         } else {
             info_text.push_str("  Score: -\n\n");
         }
@@ -224,38 +223,46 @@ impl TuiApp {
                 if is_watch_mode {
                     let white_score = white_move
                         .score
-                        .map(|s| format!("{:>6}", s))
+                        .map(|s| format!("{s:>6}"))
                         .unwrap_or_else(|| "     -".to_string());
                     let black_score = black_move
                         .and_then(|m| m.score)
-                        .map(|s| format!("{:>6}", s))
+                        .map(|s| format!("{s:>6}"))
                         .unwrap_or_else(|| "     -".to_string());
 
                     if let Some(black) = black_move {
-                        info_text.push_str(&format!(
-                            " {:>2} │ {:<10} │ {:<10} │ {}/{}\n",
+                        writeln!(
+                            info_text,
+                            " {:>2} │ {:<10} │ {:<10} │ {}/{}",
                             move_number,
                             white_move.notation,
                             black.notation,
                             white_score,
                             black_score
-                        ));
+                        )
+                        .unwrap();
                     } else {
-                        info_text.push_str(&format!(
-                            " {:>2} │ {:<10} │            │ {}\n",
+                        writeln!(
+                            info_text,
+                            " {:>2} │ {:<10} │            │ {}",
                             move_number, white_move.notation, white_score
-                        ));
+                        )
+                        .unwrap();
                     }
                 } else if let Some(black) = black_move {
-                    info_text.push_str(&format!(
-                        " {:>2} │ {:<10} │ {:<10}\n",
+                    writeln!(
+                        info_text,
+                        " {:>2} │ {:<10} │ {:<10}",
                         move_number, white_move.notation, black.notation
-                    ));
+                    )
+                    .unwrap();
                 } else {
-                    info_text.push_str(&format!(
-                        " {:>2} │ {:<10} │\n",
+                    writeln!(
+                        info_text,
+                        " {:>2} │ {:<10} │",
                         move_number, white_move.notation
-                    ));
+                    )
+                    .unwrap();
                 }
             }
         }
@@ -269,9 +276,9 @@ impl TuiApp {
 
     /// Render the input panel at the bottom
     fn render_input_panel(
-        frame: &mut ratatui::Frame,
+        frame: &mut ratatui::Frame<'_>,
         area: Rect,
-        game_state: &GameState,
+        game_state: &GameState<'_>,
         theme: &Theme,
     ) {
         let prompt_text = if let Some(ending) = game_state.game_ending {
@@ -280,10 +287,7 @@ impl TuiApp {
                 GameEnding::Stalemate => "Stalemate!",
                 GameEnding::Draw => "Draw!",
             };
-            format!(
-                "{} [1] Restart  [2] Play  [3] Watch  [4] PvP  [q] Exit",
-                ending_msg
-            )
+            format!("{ending_msg} [1] Restart  [2] Play  [3] Watch  [4] PvP  [q] Exit")
         } else {
             match game_state.human_color {
                 None => "Watch mode - engines playing...".to_string(),
@@ -308,11 +312,9 @@ impl TuiApp {
     pub fn wait_for_key() -> io::Result<()> {
         loop {
             if event::poll(std::time::Duration::from_millis(100))? {
-                if let Event::Key(key) = event::read()? {
-                    match key.code {
-                        KeyCode::Char('q') | KeyCode::Esc => return Ok(()),
-                        _ => return Ok(()), // Any other key continues
-                    }
+                // Any key continues.
+                if let Event::Key(_) = event::read()? {
+                    return Ok(());
                 }
             }
         }
@@ -323,12 +325,12 @@ impl Drop for TuiApp {
     fn drop(&mut self) {
         // Clear screen and reset cursor position
         let _ = execute!(
-            std::io::stdout(),
+            io::stdout(),
             terminal::Clear(terminal::ClearType::All),
             cursor::MoveTo(0, 0)
         );
 
         // Disable raw mode that we enabled in new()
-        let _ = crossterm::terminal::disable_raw_mode();
+        let _ = terminal::disable_raw_mode();
     }
 }

@@ -1,16 +1,16 @@
 //! Chess-specific move ordering for improved alpha-beta pruning.
 
 use std::cell::RefCell;
+
 use thread_local::ThreadLocal;
 
+use super::history_table::HistoryTable;
 use crate::alpha_beta_searcher::{GameMove, MoveOrderer};
 use crate::board::piece::Piece;
 use crate::board::Board;
 use crate::chess_move::chess_move::ChessMove;
 use crate::evaluate::evaluation_tables::MATERIAL_VALUES;
 use crate::prelude::*;
-
-use super::history_table::HistoryTable;
 
 static HISTORY_TABLE: ThreadLocal<RefCell<HistoryTable>> = ThreadLocal::new();
 
@@ -22,7 +22,7 @@ fn get_history_score(from: Square, to: Square) -> u32 {
 }
 
 /// Records a history cutoff for a quiet move.
-pub fn record_history_cutoff(from: Square, to: Square, depth: u8) {
+pub(super) fn record_history_cutoff(from: Square, to: Square, depth: u8) {
     HISTORY_TABLE
         .get_or(|| RefCell::new(HistoryTable::new()))
         .borrow_mut()
@@ -30,7 +30,7 @@ pub fn record_history_cutoff(from: Square, to: Square, depth: u8) {
 }
 
 /// Clears the history table.
-pub fn clear_history() {
+pub(super) fn clear_history() {
     if let Some(storage) = HISTORY_TABLE.get() {
         storage.borrow_mut().clear();
     }
@@ -96,11 +96,11 @@ fn is_capture(chess_move: &ChessMove) -> bool {
 fn mvv_lva_score(chess_move: &ChessMove, board: &Board) -> i32 {
     let victim_value = chess_move
         .captures()
-        .map(|capture| MATERIAL_VALUES[capture.0 as usize] as i32)
+        .map(|capture| i32::from(MATERIAL_VALUES[capture.0 as usize]))
         .unwrap_or(0);
 
     let attacker_value = get_piece_type(chess_move, board)
-        .map(|piece| MATERIAL_VALUES[piece as usize] as i32)
+        .map(|piece| i32::from(MATERIAL_VALUES[piece as usize]))
         .unwrap_or(0);
 
     // Victim value dominates (multiply by 10), then subtract attacker value
@@ -133,8 +133,7 @@ fn compare_move_types(a: &ChessMove, b: &ChessMove, board: &Board) -> std::cmp::
 fn get_piece_type(chess_move: &ChessMove, board: &Board) -> Option<Piece> {
     match chess_move {
         ChessMove::Standard(m) => board.get(m.from_square()).map(|(piece, _)| piece),
-        ChessMove::PawnPromotion(_) => Some(Piece::Pawn),
-        ChessMove::EnPassant(_) => Some(Piece::Pawn),
+        ChessMove::PawnPromotion(_) | ChessMove::EnPassant(_) => Some(Piece::Pawn),
         ChessMove::Castle(_) => Some(Piece::King),
     }
 }
@@ -153,6 +152,8 @@ fn compare_piece_types(a: Option<Piece>, b: Option<Piece>) -> std::cmp::Ordering
 
 #[cfg(test)]
 mod tests {
+    use common::bitboard::*;
+
     use super::*;
     use crate::board::color::Color;
     use crate::chess_move::capture::Capture;
@@ -162,7 +163,6 @@ mod tests {
     use crate::chess_move::standard::StandardChessMove;
     use crate::move_generator::ChessMoveList;
     use crate::{castle_kingside, chess_position, en_passant_move, promotion, std_move};
-    use common::bitboard::*;
 
     fn create_test_board() -> Board {
         chess_position! {

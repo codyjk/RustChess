@@ -8,15 +8,15 @@
 //! - Simplified bit operations (AND-NOT instead of XOR combinations)
 //! - Batch processing of pawn attacks using parallel bitboard operations
 
-use crate::board::color::Color;
-use crate::board::piece::Piece;
-use crate::board::Board;
 use common::bitboard::{Bitboard, Square};
 use smallvec::{smallvec, SmallVec};
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
 use super::magic_table::MagicTable;
+use crate::board::color::Color;
+use crate::board::piece::Piece;
+use crate::board::Board;
 
 /// A `PieceTarget` is a tuple of a piece's square and the squares it can move to.
 pub type PieceTarget = (Square, Bitboard); // (piece_square, targets)
@@ -687,7 +687,7 @@ mod tests {
     }
 
     #[test]
-    pub fn test_generate_attack_targets_2() {
+    fn test_generate_attack_targets_2() {
         let targets = Targets::default();
         let mut board = Board::default();
         let moves = [
@@ -697,7 +697,7 @@ mod tests {
             std_move!(G7, G6),
         ];
 
-        for m in moves.iter() {
+        for m in &moves {
             m.apply(&mut board).unwrap();
             board.toggle_turn();
         }

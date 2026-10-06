@@ -4,11 +4,13 @@ use common::bitboard::Square;
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
-use crate::board::{color::Color, error::BoardError, piece::Piece, Board};
-
 use super::capture::Capture;
 use super::chess_move_effect::ChessMoveEffect;
 use super::traits::ChessMoveType;
+use crate::board::color::Color;
+use crate::board::error::BoardError;
+use crate::board::piece::Piece;
+use crate::board::Board;
 
 /// Represents an en passant chess move.
 #[derive(Clone, Eq)]
@@ -199,7 +201,7 @@ impl fmt::Display for EnPassantChessMove {
 
 impl fmt::Debug for EnPassantChessMove {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        format!("{}", self).fmt(f)
+        format!("{self}").fmt(f)
     }
 }
 
@@ -214,11 +216,12 @@ macro_rules! en_passant_move {
 
 #[cfg(test)]
 mod tests {
+    use common::bitboard::*;
+
     use super::*;
     use crate::chess_move::chess_move::ChessMove;
     use crate::chess_move::standard::StandardChessMove;
     use crate::{chess_position, std_move};
-    use common::bitboard::*;
 
     #[test]
     fn test_apply_and_undo_en_passant() {

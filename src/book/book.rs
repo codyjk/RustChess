@@ -1,6 +1,6 @@
 //! Opening book data structures and operations.
 
-use std::fmt::{Display, Formatter};
+use std::fmt::{Display, Formatter, Write};
 
 use common::bitboard::Square;
 use rustc_hash::FxHashMap;
@@ -134,10 +134,10 @@ impl Display for Book {
 impl Display for BookNode {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let mut lines = vec![];
-        for (move_, node) in self.lines.iter() {
-            let mut line = format!("{}", move_);
+        for (move_, node) in &self.lines {
+            let mut line = format!("{move_}");
             if let Some(name) = node.line_name.clone() {
-                line.push_str(&format!(" {}", name));
+                write!(line, " {name}").unwrap();
             }
             lines.push(line);
         }

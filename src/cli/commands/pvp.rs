@@ -7,15 +7,16 @@ use structopt::StructOpt;
 use super::Command;
 
 #[derive(StructOpt)]
-pub struct PvpArgs {
+pub(crate) struct PvpArgs {
     #[structopt(long = "fen", default_value = STARTING_POSITION_FEN)]
     pub starting_position: Board,
 }
 
 impl Command for PvpArgs {
     fn execute(self) {
-        use super::util::run_game_with_mode_switching;
         use chess::game::action::GameMode;
+
+        use super::util::run_game_with_mode_switching;
         run_game_with_mode_switching(
             GameMode::Pvp,
             0,                                 // Depth not used in PvP

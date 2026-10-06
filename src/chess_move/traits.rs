@@ -1,7 +1,8 @@
-use crate::board::{error::BoardError, Board};
 use common::bitboard::Square;
 
 use super::chess_move_effect::ChessMoveEffect;
+use crate::board::error::BoardError;
+use crate::board::Board;
 
 /// Trait defining the common interface for all chess move types.
 ///

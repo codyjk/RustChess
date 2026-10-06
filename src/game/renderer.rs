@@ -77,7 +77,7 @@ impl GameRenderer for StatsRenderer {
             stats.depth,
             stats
                 .last_search_duration
-                .map_or("-".to_string(), |d| format!("{:?}", d))
+                .map_or("-".to_string(), |d| format!("{d:?}"))
         );
         let opening_name = engine.get_book_line_name();
         ui.render_game_state(
@@ -122,7 +122,7 @@ impl GameRenderer for ConditionalStatsRenderer {
             stats.depth,
             stats
                 .last_search_duration
-                .map_or("-".to_string(), |d| format!("{:?}", d))
+                .map_or("-".to_string(), |d| format!("{d:?}"))
         );
         let opening_name = engine.get_book_line_name();
         ui.render_game_state(

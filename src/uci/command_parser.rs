@@ -105,14 +105,10 @@ fn parse_position_command(parts: &[&str]) -> Result<UciCommand, String> {
 }
 
 /// Parse the next token as a numeric value, returning an error if missing or invalid.
-fn parse_next_value<T: std::str::FromStr>(
-    parts: &[&str],
-    i: &mut usize,
-    name: &str,
-) -> Result<T, String> {
+fn parse_next_value<T: FromStr>(parts: &[&str], i: &mut usize, name: &str) -> Result<T, String> {
     *i += 1;
     if *i >= parts.len() {
-        return Err(format!("{} requires a value", name));
+        return Err(format!("{name} requires a value"));
     }
     parts[*i]
         .parse::<T>()

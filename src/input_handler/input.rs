@@ -64,10 +64,10 @@ pub fn parse_move_input() -> Result<MoveInput, InputError> {
 
     loop {
         if event::poll(std::time::Duration::from_millis(100)).map_err(|e| InputError::IOError {
-            error: format!("Failed to poll event: {}", e),
+            error: format!("Failed to poll event: {e}"),
         })? {
             if let Event::Key(key_event) = event::read().map_err(|e| InputError::IOError {
-                error: format!("Failed to read event: {}", e),
+                error: format!("Failed to read event: {e}"),
             })? {
                 // Handle Ctrl-C
                 if key_event.code == KeyCode::Char('c')
@@ -85,16 +85,16 @@ pub fn parse_move_input() -> Result<MoveInput, InputError> {
                     }
                     KeyCode::Char(c) => {
                         input.push(c);
-                        print!("{}", c); // Echo the character
+                        print!("{c}"); // Echo the character
                         std::io::stdout().flush().map_err(|e| InputError::IOError {
-                            error: format!("Failed to flush stdout: {}", e),
+                            error: format!("Failed to flush stdout: {e}"),
                         })?;
                     }
                     KeyCode::Backspace if !input.is_empty() => {
                         input.pop();
                         print!("\x08 \x08"); // Erase character: backspace, space, backspace
                         std::io::stdout().flush().map_err(|e| InputError::IOError {
-                            error: format!("Failed to flush stdout: {}", e),
+                            error: format!("Failed to flush stdout: {e}"),
                         })?;
                     }
                     _ => {}

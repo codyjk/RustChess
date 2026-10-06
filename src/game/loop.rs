@@ -34,6 +34,8 @@
 //! - **Playing**: Uses the `InputSource` trait (e.g., `ConditionalInput`, `EngineInput`, `HumanInput`)
 //! - **GameEnded**: Always reads from stdin to allow mode switching in all scenarios (including watch mode)
 
+use crossterm::event::{self, Event, KeyCode, KeyModifiers};
+
 use crate::alpha_beta_searcher::SearchError;
 use crate::board::color::Color;
 use crate::chess_move::chess_move::ChessMove;
@@ -44,8 +46,6 @@ use crate::game::input_source::InputSource;
 use crate::game::menu_input::{parse_menu_input, MenuInput};
 use crate::game::renderer::GameRenderer;
 use crate::input_handler::{InputError, MoveInput};
-
-use crossterm::event::{self, Event, KeyCode, KeyModifiers};
 
 /// Current state of the game loop
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,8 +132,7 @@ impl<I: InputSource, R: GameRenderer> GameLoop<I, R> {
                 None
             }
             Ok(MenuInput::SwitchGameMode { target }) => Some(GameAction::SwitchGameMode { target }),
-            Ok(MenuInput::Exit) => Some(GameAction::Exit),
-            Err(InputError::UserExit) => Some(GameAction::Exit),
+            Ok(MenuInput::Exit) | Err(InputError::UserExit) => Some(GameAction::Exit),
             Err(_) => None, // Invalid input, continue waiting
         }
     }
@@ -187,7 +186,7 @@ impl<I: InputSource, R: GameRenderer> GameLoop<I, R> {
                 error: SearchError::Stopped,
             }) => Some(GameAction::Exit),
             Err(error) => {
-                eprintln!("error: {}", error);
+                eprintln!("error: {error}");
                 None
             }
         }

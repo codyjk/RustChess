@@ -6,7 +6,7 @@ use structopt::StructOpt;
 use super::Command;
 
 #[derive(StructOpt)]
-pub struct CountPositionsArgs {
+pub(crate) struct CountPositionsArgs {
     #[structopt(short, long, default_value = "4")]
     pub depth: u8,
     #[structopt(short, long, default_value = "all")]

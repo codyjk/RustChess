@@ -7,7 +7,7 @@ use structopt::StructOpt;
 use super::Command;
 
 #[derive(StructOpt)]
-pub struct CalculateBestMoveArgs {
+pub(crate) struct CalculateBestMoveArgs {
     #[structopt(short, long, default_value = "4")]
     pub depth: u8,
     #[structopt(long = "fen")]
@@ -36,9 +36,9 @@ impl Command for CalculateBestMoveArgs {
                         (chess_move == &best_move).then_some(algebraic_notation.as_str())
                     })
                     .expect("best move should be in valid moves");
-                println!("{}", algebraic_move);
+                println!("{algebraic_move}");
             }
-            Err(err) => eprintln!("Failed to calculate best move: {}", err),
+            Err(err) => eprintln!("Failed to calculate best move: {err}"),
         }
     }
 }

@@ -3,10 +3,9 @@
 
 use std::str::FromStr;
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
-
 use chess::board::Board;
 use chess::evaluate::board_material_score;
+use criterion::{black_box, criterion_group, criterion_main, Criterion};
 
 /// ~70 FEN positions covering openings, middlegame, endgame, pawn structure
 /// extremes, and asymmetric material. The eval function is called at every

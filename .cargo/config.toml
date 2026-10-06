@@ -2,15 +2,15 @@
 
 [build]
 # Use all available CPU cores for parallel compilation
-jobs = 16  # Adjust based on your CPU core count
+jobs = 16 # Adjust based on your CPU core count
 
 [target.aarch64-apple-darwin]
 # Optimize linker performance
 rustflags = [
     # Use faster split debuginfo on macOS (unpacked format)
-    "-C", "split-debuginfo=unpacked",
-    # Optimize linker performance
-    "-C", "link-arg=-Wl,-w",  # Suppress linker warnings for speed
+    "-Csplit-debuginfo=unpacked",
+    # Suppress linker warnings for speed
+    "-Clink-arg=-Wl,-w",
 ]
 
 [profile.dev]

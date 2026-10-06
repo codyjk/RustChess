@@ -717,7 +717,7 @@ where
                 .probe_with_move(hash, depth, i16::MIN, i16::MAX)
         {
             if candidates.as_ref().iter().any(|c| c == mv) {
-                debug!("Using transposition table hit at depth {}", depth);
+                debug!("Using transposition table hit at depth {depth}");
                 best_move = Some(mv.clone());
                 best_score = score;
                 // Continue to next depth to ensure we search to target_depth
@@ -897,7 +897,7 @@ where
     let mut current_alpha = alpha;
     let mut current_beta = beta;
 
-    for game_move in candidates.as_ref().iter() {
+    for game_move in candidates.as_ref() {
         let score = with_move_applied(game_move, state, |state| {
             alpha_beta_minimax(
                 context,
@@ -1125,7 +1125,7 @@ where
     // Delta pruning: get maximum possible tactical gain
     let max_gain = evaluator.max_tactical_gain(state);
 
-    for game_move in tactical_moves.iter() {
+    for game_move in &tactical_moves {
         // Delta pruning: skip moves that cannot possibly raise alpha
         // Only apply if max_gain is reasonable (not i16::MAX which means no pruning)
         if max_gain < i16::MAX {
@@ -1260,14 +1260,14 @@ where
     // Uses WHITE_WINS = i16::MAX / 2 as the base mate score.
     const MATE_SCORE: i16 = i16::MAX / 2;
     {
-        let mating_score = MATE_SCORE - ply as i16;
+        let mating_score = MATE_SCORE - i16::from(ply);
         if mating_score < beta {
             beta = mating_score;
             if alpha >= beta {
                 return Ok(beta);
             }
         }
-        let mated_score = -MATE_SCORE + ply as i16;
+        let mated_score = -MATE_SCORE + i16::from(ply);
         if mated_score > alpha {
             alpha = mated_score;
             if alpha >= beta {
@@ -1511,7 +1511,7 @@ where
             let do_lmr = depth >= 3 && move_count > 3 && !is_tactical && !in_check;
             let reduction = if do_lmr {
                 // Logarithmic reduction: deeper depths and later moves get larger reductions.
-                let r = 1.0 + (depth as f64).ln() * (move_count as f64).ln() / 2.0;
+                let r = 1.0 + f64::from(depth).ln() * (move_count as f64).ln() / 2.0;
                 // Clamp: at least 1, at most depth-2 (always search at least 1 ply).
                 (r.floor() as u8).clamp(1, depth.saturating_sub(2).max(1))
             } else {

@@ -1,10 +1,13 @@
 //! Terminal frame rendering for the game loop.
 
+use std::fmt::Write;
+
 use crossterm::cursor::MoveTo;
 use crossterm::terminal::{Clear, ClearType};
 use crossterm::Command;
 
-use crate::board::{color::Color, Board};
+use crate::board::color::Color;
+use crate::board::Board;
 use crate::chess_move::chess_move::ChessMove;
 
 pub struct GameDisplay {
@@ -47,18 +50,18 @@ impl GameDisplay {
 
         // Opening name
         if let Some(opening) = opening_name {
-            self.buffer.push_str(&format!("Opening: {}\n", opening));
+            writeln!(self.buffer, "Opening: {opening}").unwrap();
         }
 
         // Game info
-        self.buffer.push_str(&format!("Turn: {}\n", current_turn));
+        writeln!(self.buffer, "Turn: {current_turn}").unwrap();
 
         if let Some((_mv, notation)) = last_move {
-            self.buffer.push_str(&format!("Last move: {}\n", notation));
+            writeln!(self.buffer, "Last move: {notation}").unwrap();
         }
 
         if let Some(stats) = stats {
-            self.buffer.push_str(&format!("\n{}\n", stats));
+            write!(self.buffer, "\n{stats}\n").unwrap();
         }
 
         // Print the complete frame
@@ -74,10 +77,9 @@ impl GameDisplay {
 mod tests {
     use common::bitboard::Square;
 
+    use super::*;
     use crate::chess_move::standard::StandardChessMove;
     use crate::std_move;
-
-    use super::*;
 
     /// Moves the cursor to the top left corner, then clears the screen.
     const CLEAR_SCREEN: &str = "\x1b[1;1H\x1b[2J";
@@ -115,10 +117,8 @@ mod tests {
             Some("Opening X"),
         );
 
-        let expected = format!(
-            "{}{}\nOpening: Opening X\nTurn: white\n\nstats\n",
-            CLEAR_SCREEN, STARTING_GRID
-        );
+        let expected =
+            format!("{CLEAR_SCREEN}{STARTING_GRID}\nOpening: Opening X\nTurn: white\n\nstats\n");
         assert_eq!(display.buffer(), expected);
     }
 
@@ -134,10 +134,7 @@ mod tests {
             None,
         );
 
-        let expected = format!(
-            "{}{}\nTurn: black\nLast move: e4\n",
-            CLEAR_SCREEN, STARTING_GRID
-        );
+        let expected = format!("{CLEAR_SCREEN}{STARTING_GRID}\nTurn: black\nLast move: e4\n");
         assert_eq!(display.buffer(), expected);
     }
 
@@ -146,7 +143,7 @@ mod tests {
         let mut display = GameDisplay::new();
         display.render_game_state(&Board::default(), Color::Black, None, None, None);
 
-        let expected = format!("{}{}\nTurn: black\n", CLEAR_SCREEN, STARTING_GRID);
+        let expected = format!("{CLEAR_SCREEN}{STARTING_GRID}\nTurn: black\n");
         assert_eq!(display.buffer(), expected);
     }
 }

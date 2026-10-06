@@ -1,10 +1,11 @@
 // benches/alpha_beta_benchmark.rs
-use chess::{
-    alpha_beta_searcher::SearchContext,
-    board::{castle_rights::CastleRights, color::Color, piece::Piece, Board},
-    chess_position,
-    chess_search::search_best_move,
-};
+use chess::alpha_beta_searcher::SearchContext;
+use chess::board::castle_rights::CastleRights;
+use chess::board::color::Color;
+use chess::board::piece::Piece;
+use chess::board::Board;
+use chess::chess_position;
+use chess::chess_search::search_best_move;
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
 
 fn benchmark_positions() -> Vec<(String, Board)> {

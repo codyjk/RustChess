@@ -8,7 +8,7 @@ use structopt::StructOpt;
 use super::Command;
 
 #[derive(StructOpt)]
-pub struct PlayArgs {
+pub(crate) struct PlayArgs {
     #[structopt(short, long, default_value = "6")]
     pub depth: u8,
     #[structopt(short = "c", long = "color", default_value = "random")]
@@ -19,8 +19,9 @@ pub struct PlayArgs {
 
 impl Command for PlayArgs {
     fn execute(self) {
-        use super::util::run_game_with_mode_switching;
         use chess::game::action::GameMode;
+
+        use super::util::run_game_with_mode_switching;
         run_game_with_mode_switching(
             GameMode::Play,
             self.depth,

@@ -4,8 +4,9 @@ use std::sync::LazyLock;
 
 use common::bitboard::bitboard::Bitboard;
 
-use crate::board::piece::ALL_PIECES;
-use crate::board::{color::Color, piece::Piece, Board};
+use crate::board::color::Color;
+use crate::board::piece::{Piece, ALL_PIECES};
+use crate::board::Board;
 use crate::move_generator::targets::Targets;
 use crate::move_generator::{current_player_is_in_check, game_ending, GameEnding, MoveGenerator};
 
@@ -61,9 +62,9 @@ pub fn score(
         if !has_legal_moves {
             // Checkmate!
             return if current_turn == Color::White {
-                BLACK_WINS - remaining_depth as i16
+                BLACK_WINS - i16::from(remaining_depth)
             } else {
-                WHITE_WINS + remaining_depth as i16
+                WHITE_WINS + i16::from(remaining_depth)
             };
         }
         // In check but has legal moves - return material score
@@ -75,10 +76,10 @@ pub fn score(
         Some(GameEnding::Checkmate) => {
             if current_turn == Color::White {
                 // Black wins, but sooner is better for Black
-                BLACK_WINS - remaining_depth as i16
+                BLACK_WINS - i16::from(remaining_depth)
             } else {
                 // White wins, but sooner is better for White
-                WHITE_WINS + remaining_depth as i16
+                WHITE_WINS + i16::from(remaining_depth)
             }
         }
         Some(GameEnding::Stalemate) | Some(GameEnding::Draw) => 0,
@@ -109,7 +110,8 @@ fn game_phase(board: &Board) -> u8 {
 /// Linearly interpolates between midgame and endgame scores based on game phase.
 #[inline(always)]
 fn taper(mg: i16, eg: i16, phase: u8) -> i16 {
-    ((mg as i32 * phase as i32 + eg as i32 * (MAX_PHASE - phase) as i32) / MAX_PHASE as i32) as i16
+    ((i32::from(mg) * i32::from(phase) + i32::from(eg) * i32::from(MAX_PHASE - phase))
+        / i32::from(MAX_PHASE)) as i16
 }
 
 /// Evaluates the board position. Uses a static `Targets` singleton as fallback
@@ -607,9 +609,11 @@ pub fn is_endgame(board: &Board) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::{board::Board, chess_position};
     use common::bitboard::*;
+
+    use super::*;
+    use crate::board::Board;
+    use crate::chess_position;
 
     #[test]
     fn test_game_phase_starting_position() {
@@ -1375,8 +1379,7 @@ mod tests {
         let score = mobility_eval(&board, &targets, phase);
         assert_eq!(
             score, 0,
-            "Starting position mobility should be 0, got {}",
-            score
+            "Starting position mobility should be 0, got {score}"
         );
     }
 
@@ -1499,8 +1502,7 @@ mod tests {
         // open file penalty tapers to 0 -- score should be 0
         assert_eq!(
             score_eg, 0,
-            "King attack in endgame should be 0, got {}",
-            score_eg
+            "King attack in endgame should be 0, got {score_eg}"
         );
     }
 

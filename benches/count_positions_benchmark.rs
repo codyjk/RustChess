@@ -4,9 +4,10 @@
 //! different depths and starting positions.
 
 use chess::board::color::Color;
+use chess::board::Board;
 use chess::chess_position;
+use chess::move_generator::MoveGenerator;
 use chess::prelude::Piece;
-use chess::{board::Board, move_generator::MoveGenerator};
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
 
 /// Test positions for position counting benchmarks.

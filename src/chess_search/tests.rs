@@ -15,13 +15,17 @@ use std::str::FromStr;
 
 use common::bitboard::*;
 
-use crate::alpha_beta_searcher::{Evaluator, SearchContext};
-use crate::board::{castle_rights::CastleRights, color::Color, piece::Piece, Board};
-use crate::chess_move::{capture::Capture, standard::StandardChessMove, ChessMove};
-use crate::{check_move, checkmate_move, chess_position, std_move};
-
 use super::implementation::ChessEvaluator;
 use super::*;
+use crate::alpha_beta_searcher::{Evaluator, SearchContext};
+use crate::board::castle_rights::CastleRights;
+use crate::board::color::Color;
+use crate::board::piece::Piece;
+use crate::board::Board;
+use crate::chess_move::capture::Capture;
+use crate::chess_move::standard::StandardChessMove;
+use crate::chess_move::ChessMove;
+use crate::{check_move, checkmate_move, chess_position, std_move};
 
 #[test]
 fn test_find_mate_in_1_white() {
@@ -541,8 +545,7 @@ fn test_null_move_pruning_finds_correct_best_move() {
     let expected = std_move!(C4, E5, Capture(Piece::Queen));
     assert_eq!(
         chess_move, expected,
-        "NMP should not prevent finding queen capture: got {}",
-        chess_move
+        "NMP should not prevent finding queen capture: got {chess_move}"
     );
 }
 
@@ -676,8 +679,7 @@ fn test_rfp_does_not_prevent_finding_queen_capture() {
     let expected = std_move!(C4, E5, Capture(Piece::Queen));
     assert_eq!(
         chess_move, expected,
-        "RFP should not prevent finding queen capture: got {}",
-        chess_move
+        "RFP should not prevent finding queen capture: got {chess_move}"
     );
 }
 
@@ -755,8 +757,7 @@ fn test_futility_pruning_does_not_skip_captures() {
     let expected = std_move!(C4, E5, Capture(Piece::Queen));
     assert_eq!(
         chess_move, expected,
-        "Futility pruning should not prevent finding queen capture: got {}",
-        chess_move
+        "Futility pruning should not prevent finding queen capture: got {chess_move}"
     );
     // Verify FP was actually active and had opportunity to prune quiet moves
     assert!(

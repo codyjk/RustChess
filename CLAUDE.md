@@ -11,11 +11,13 @@ make build            # Release build only
 make dev              # Fast dev build (unoptimized)
 make test             # Run all tests (cargo test)
 make bench            # Run benchmarks (cargo bench)
-make lint             # fmt check (all packages) + clippy on lib, bins, and tests
+make fmt              # nightly rustfmt (groups imports) + taplo
+make lint             # rustfmt + taplo checks, clippy (workspace, default and all features), typos, orphan check
+make modules          # Find .rs files that no module declares
 make perft            # Perft depth 5 must equal 129421093
 make deps             # cargo machete (unused deps) + cargo deny (advisories, bans, licenses, sources); needs network
 make pre-commit       # lint + test
-make ci               # lint + deps + test + perft (the same checks as GitHub Actions)
+make ci               # lint + modules + deps + test + perft (the same checks as GitHub Actions)
 make profile          # samply CPU profile of perft depth 6
 ```
 
@@ -55,7 +57,8 @@ Three-layer design separating generic search from chess-specific logic:
 
 ## Code Standards
 
-- **Import order**: std → external crates → `crate::` → `super::`/`self::`, separated by blank lines, alphabetically sorted within groups
+- **Import order**: 3 groups with a blank line between them: std, then external crates, then local imports (`self::`, `super::`, `crate::` in one group). `make fmt` applies it with nightly rustfmt, and `make lint` checks it.
+- **Lints**: `[workspace.lints]` in the root `Cargo.toml` adds extra rustc and clippy lints for all 3 packages. Do not use a self-named module file (`foo.rs` next to `foo/`); use `foo/mod.rs`.
 - **Module structure**: `mod.rs` files contain only declarations/re-exports, no implementation
 - **Module docstrings**: `//!` comment required at top of all module and implementation files
 - **Max line width**: 100 characters

@@ -1,3 +1,4 @@
+use std::fmt::Write;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -5,12 +6,10 @@ use std::time::{Duration, Instant};
 
 use common::bitboard::*;
 use crossterm::{cursor, execute, terminal};
-use ratatui::{
-    backend::CrosstermBackend,
-    layout::{Constraint, Direction, Layout, Rect},
-    widgets::{Block, Borders, Paragraph},
-    Terminal,
-};
+use ratatui::backend::CrosstermBackend;
+use ratatui::layout::{Constraint, Direction, Layout, Rect};
+use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::Terminal;
 
 use crate::board::color::Color;
 use crate::board::piece::Piece;
@@ -18,7 +17,8 @@ use crate::board::Board;
 use crate::game::engine::{Engine, EngineConfig};
 use crate::game::stockfish_interface::Stockfish;
 use crate::move_generator::GameEnding;
-use crate::tui::{board_widget::BoardWidget, Theme};
+use crate::tui::board_widget::BoardWidget;
+use crate::tui::Theme;
 
 const GAMES_PER_ELO: usize = 10;
 const ELO_INCREMENT: u32 = 25;
@@ -38,7 +38,7 @@ pub fn determine_stockfish_elo(depth: u8, starting_elo: u32, no_tui: bool, time_
         match EloTui::new() {
             Ok(tui) => Box::new(tui),
             Err(e) => {
-                eprintln!("Failed to initialize TUI: {}", e);
+                eprintln!("Failed to initialize TUI: {e}");
                 return;
             }
         }
@@ -273,10 +273,10 @@ fn play_game_loop(
                 None => return GameResult::Draw,
             };
             let promotion = sf_move.chars().nth(4).map(|c| match c {
-                'q' => Piece::Queen,
                 'r' => Piece::Rook,
                 'b' => Piece::Bishop,
                 'n' => Piece::Knight,
+                // 'q' and any unknown character promote to a queen.
                 _ => Piece::Queen,
             });
 
@@ -429,7 +429,7 @@ struct EloTui {
 
 impl EloTui {
     fn new() -> io::Result<Self> {
-        crossterm::terminal::enable_raw_mode()?;
+        terminal::enable_raw_mode()?;
         let stdout = io::stdout();
         let backend = CrosstermBackend::new(stdout);
         let terminal = Terminal::new(backend)?;
@@ -441,7 +441,7 @@ impl EloTui {
     }
 
     fn render_game_info(
-        frame: &mut ratatui::Frame,
+        frame: &mut ratatui::Frame<'_>,
         area: Rect,
         engine: &Engine,
         game_state: &GameState,
@@ -450,40 +450,44 @@ impl EloTui {
         let mut info_text = String::new();
 
         // FEN
-        info_text.push_str(&format!("FEN: {}\n\n", engine.board().to_fen()));
+        write!(info_text, "FEN: {}\n\n", engine.board().to_fen()).unwrap();
 
         // Turn
-        info_text.push_str(&format!("Turn: {}\n\n", engine.board().turn()));
+        write!(info_text, "Turn: {}\n\n", engine.board().turn()).unwrap();
 
         // Colors
-        info_text.push_str(&format!("Engine: {}\n", game_state.engine_color));
-        info_text.push_str(&format!(
+        writeln!(info_text, "Engine: {}", game_state.engine_color).unwrap();
+        write!(
+            info_text,
             "Stockfish: {}\n\n",
             game_state.engine_color.opposite()
-        ));
+        )
+        .unwrap();
 
         // Engine stats
         let stats = engine.get_search_stats();
         info_text.push_str("Engine Stats:\n");
-        info_text.push_str(&format!("  Depth: {}\n", stats.depth));
+        writeln!(info_text, "  Depth: {}", stats.depth).unwrap();
 
         if stats.positions_searched > 0 {
-            info_text.push_str(&format!(
-                "  Nodes: {}\n",
+            writeln!(
+                info_text,
+                "  Nodes: {}",
                 format_number(stats.positions_searched as u64)
-            ));
+            )
+            .unwrap();
         } else {
             info_text.push_str("  Nodes: -\n");
         }
 
         if let Some(duration) = stats.last_search_duration {
-            info_text.push_str(&format!("  Time: {:.2}s\n", duration.as_secs_f64()));
+            writeln!(info_text, "  Time: {:.2}s", duration.as_secs_f64()).unwrap();
         } else {
             info_text.push_str("  Time: -\n");
         }
 
         if let Some(score) = stats.last_score {
-            info_text.push_str(&format!("  Score: {}\n", score));
+            writeln!(info_text, "  Score: {score}").unwrap();
         } else {
             info_text.push_str("  Score: -\n");
         }
@@ -496,7 +500,7 @@ impl EloTui {
     }
 
     fn render_elo_stats(
-        frame: &mut ratatui::Frame,
+        frame: &mut ratatui::Frame<'_>,
         area: Rect,
         game_state: &GameState,
         elo_stats: &EloStats,
@@ -657,7 +661,7 @@ impl Drop for EloTui {
             terminal::Clear(terminal::ClearType::All),
             cursor::MoveTo(0, 0)
         );
-        let _ = crossterm::terminal::disable_raw_mode();
+        let _ = terminal::disable_raw_mode();
     }
 }
 

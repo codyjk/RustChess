@@ -3,9 +3,10 @@
 //! These rules use move generation only. Move generation, evaluation, search, and the
 //! game engine use them.
 
-use crate::board::{color::Color, piece::Piece, Board};
-
 use super::MoveGenerator;
+use crate::board::color::Color;
+use crate::board::piece::Piece;
+use crate::board::Board;
 
 #[derive(Debug)]
 pub enum GameEnding {
@@ -81,10 +82,9 @@ pub fn game_ending(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::board::castle_rights::CastleRights;
     use crate::chess_position;
-
-    use super::*;
 
     #[test]
     fn test_game_ending_stalemate() {

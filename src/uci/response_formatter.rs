@@ -1,5 +1,7 @@
 //! UCI response formatting for stdout
 
+use std::fmt::Write;
+
 /// Format UCI responses to send to stdout
 pub struct UciResponseFormatter;
 
@@ -19,7 +21,7 @@ impl UciResponseFormatter {
 
     /// Format the 'bestmove' response
     pub fn format_bestmove_response(best_move: &str) -> String {
-        format!("bestmove {}", best_move)
+        format!("bestmove {best_move}")
     }
 
     /// Format search info message
@@ -30,14 +32,14 @@ impl UciResponseFormatter {
         score_cp: Option<i16>,
         pv: Option<&str>,
     ) -> String {
-        let mut info = format!("info depth {} nodes {} time {}", depth, nodes, time_ms);
+        let mut info = format!("info depth {depth} nodes {nodes} time {time_ms}");
 
         if let Some(cp) = score_cp {
-            info.push_str(&format!(" score cp {}", cp));
+            write!(info, " score cp {cp}").unwrap();
         }
 
         if let Some(principal_variation) = pv {
-            info.push_str(&format!(" pv {}", principal_variation));
+            write!(info, " pv {principal_variation}").unwrap();
         }
 
         info
@@ -45,7 +47,7 @@ impl UciResponseFormatter {
 
     /// Format error message (not standard UCI, but useful for debugging)
     pub fn format_error(message: &str) -> String {
-        format!("info string Error: {}", message)
+        format!("info string Error: {message}")
     }
 }
 

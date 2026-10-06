@@ -4,7 +4,8 @@ mod cli;
 #[cfg(feature = "instrumentation")]
 mod instrumentation;
 
-use cli::{commands::Command, Chess};
+use cli::commands::Command;
+use cli::Chess;
 use structopt::StructOpt;
 
 fn main() {

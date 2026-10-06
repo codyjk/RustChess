@@ -22,7 +22,7 @@ pub(crate) struct KillerMovesManager {
 }
 
 impl KillerMovesManager {
-    pub fn new(max_depth: u8) -> Self {
+    pub(super) fn new(max_depth: u8) -> Self {
         Self {
             max_depth: max_depth as usize,
         }
@@ -42,7 +42,7 @@ impl KillerMovesManager {
         }
     }
 
-    pub fn store<M: Clone + Send + Sync + 'static>(&self, ply: u8, killer: M) {
+    pub(super) fn store<M: Clone + Send + Sync + 'static>(&self, ply: u8, killer: M) {
         let ply = ply as usize;
         self.ensure_storage();
 
@@ -56,7 +56,7 @@ impl KillerMovesManager {
         }
     }
 
-    pub fn get<M: Clone + 'static>(&self, ply: u8) -> [Option<M>; 2] {
+    pub(super) fn get<M: Clone + 'static>(&self, ply: u8) -> [Option<M>; 2] {
         let ply = ply as usize;
         self.ensure_storage();
 
@@ -77,7 +77,7 @@ impl KillerMovesManager {
         [None, None]
     }
 
-    pub fn clear(&self) {
+    pub(super) fn clear(&self) {
         if let Some(storage) = KILLER_MOVES.get() {
             if let Some(ref mut killers) = *storage.borrow_mut() {
                 for killer in killers.iter_mut() {

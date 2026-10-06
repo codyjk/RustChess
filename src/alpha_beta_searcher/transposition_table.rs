@@ -7,7 +7,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[derive(Clone)]
-pub struct TTEntry<M: Clone> {
+pub(super) struct TTEntry<M: Clone> {
     pub key: u32,
     pub score: i16,
     pub depth: u8,
@@ -81,7 +81,7 @@ impl<M: Clone + Send + Sync> Default for TranspositionTable<M> {
 
 impl<M: Clone + Send + Sync> TranspositionTable<M> {
     pub fn new(size_mb: usize) -> Self {
-        let bucket_size = std::mem::size_of::<TTBucket<M>>().max(1);
+        let bucket_size = size_of::<TTBucket<M>>().max(1);
         let num_buckets = (size_mb * 1024 * 1024) / bucket_size;
         // Use power of 2 for fast modulo via bitwise AND
         let capacity = num_buckets.next_power_of_two();

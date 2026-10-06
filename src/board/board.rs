@@ -6,19 +6,16 @@ use common::bitboard::{Bitboard, Square};
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
+use super::castle_rights::CastleRights;
+use super::error::BoardError;
+use super::fen::{parse_fen, FenParseError};
+use super::fullmove_number::FullmoveNumber;
+use super::halfmove_clock::HalfmoveClock;
+use super::move_info::MoveInfo;
+use super::piece_set::PieceSet;
+use super::position_info::PositionInfo;
+use super::{Color, Piece};
 use crate::chess_position;
-
-use super::{
-    castle_rights::CastleRights,
-    error::BoardError,
-    fen::{parse_fen, FenParseError},
-    fullmove_number::FullmoveNumber,
-    halfmove_clock::HalfmoveClock,
-    move_info::MoveInfo,
-    piece_set::PieceSet,
-    position_info::PositionInfo,
-    Color, Piece,
-};
 
 /// Represents the state of a chess board.
 pub struct Board {

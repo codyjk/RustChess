@@ -2,14 +2,15 @@ use core::fmt;
 
 use common::bitboard::Square;
 
-use crate::board::{error::BoardError, piece::Piece, Board};
-
 use super::capture::Capture;
 use super::castle::CastleChessMove;
 use super::chess_move_effect::ChessMoveEffect;
 use super::en_passant::EnPassantChessMove;
 use super::pawn_promotion::PawnPromotionChessMove;
 use super::standard::StandardChessMove;
+use crate::board::error::BoardError;
+use crate::board::piece::Piece;
+use crate::board::Board;
 
 #[derive(Clone, Eq, PartialOrd, Ord)]
 pub enum ChessMove {
@@ -123,7 +124,7 @@ impl ChessMove {
                     }
                 )
             }
-            _ => format!("{}{}", from, to),
+            _ => format!("{from}{to}"),
         }
     }
 }
@@ -155,8 +156,7 @@ impl fmt::Display for ChessMove {
         };
         write!(
             f,
-            "{} {}{}{}{}",
-            move_type, from_square, to_square, capture, check_or_checkmate_msg
+            "{move_type} {from_square}{to_square}{capture}{check_or_checkmate_msg}"
         )
     }
 }
@@ -167,7 +167,7 @@ fn map_ok<T, E>(result: Result<T, E>) -> Result<(), E> {
 
 impl fmt::Debug for ChessMove {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        format!("{}", self).fmt(f)
+        format!("{self}").fmt(f)
     }
 }
 
@@ -205,10 +205,9 @@ macro_rules! checkmate_move {
 mod tests {
     use common::bitboard::*;
 
+    use super::*;
     use crate::board::color::Color;
     use crate::{castle_kingside, std_move};
-
-    use super::*;
 
     #[test]
     fn test_zobrist_hashing_is_equal_for_transpositions() {

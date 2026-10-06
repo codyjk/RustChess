@@ -22,7 +22,7 @@ impl Board {
                     }
                     None => {
                         let empty = if (rank + file) % 2 == 0 { " " } else { "·" };
-                        write!(out, " {} │", empty)?
+                        write!(out, " {empty} │")?
                     }
                 }
             }
@@ -40,7 +40,7 @@ impl Board {
 }
 
 impl fmt::Display for Board {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.write_grid(f)?;
         write!(f, "\nTurn: {}\n", self.turn())
     }

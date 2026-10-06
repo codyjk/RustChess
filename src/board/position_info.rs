@@ -1,42 +1,53 @@
 use common::bitboard::Square;
 
-use super::{color::Color, piece::Piece};
+use super::color::Color;
+use super::piece::Piece;
 
-include!(concat!(env!("OUT_DIR"), "/zobrist_table.rs"));
+// The build script writes `pub` items. Only this file uses them.
+#[expect(unreachable_pub)]
+mod generated {
+    include!(concat!(env!("OUT_DIR"), "/zobrist_table.rs"));
+}
+use generated::*;
 
 /// Stores information about state changes related to the current (and previous) positions.
 /// Holds the logic for incrementally updating the hash of the current position using
 /// Zobrist hashing: https://www.chessprogramming.org/Zobrist_Hashing
 #[derive(Clone, Default)]
-pub struct PositionInfo {
+pub(super) struct PositionInfo {
     current_position_hash: u64,
 }
 
 impl PositionInfo {
-    pub fn new() -> Self {
+    pub(super) fn new() -> Self {
         Default::default()
     }
 
-    pub fn update_zobrist_hash_toggle_piece(&mut self, square: Square, piece: Piece, color: Color) {
+    pub(super) fn update_zobrist_hash_toggle_piece(
+        &mut self,
+        square: Square,
+        piece: Piece,
+        color: Color,
+    ) {
         let piece_hash =
             ZOBRIST_PIECES_TABLE[piece as usize][square.index() as usize][color as usize];
         self.current_position_hash ^= piece_hash;
     }
 
-    pub fn update_zobrist_hash_toggle_en_passant_target(&mut self, square: Option<Square>) {
+    pub(super) fn update_zobrist_hash_toggle_en_passant_target(&mut self, square: Option<Square>) {
         let Some(sq) = square else { return };
         self.current_position_hash ^= ZOBRIST_EN_PASSANT_TABLE[sq.index() as usize];
     }
 
-    pub fn update_zobrist_hash_toggle_castling_rights(&mut self, castling_rights: u8) {
+    pub(super) fn update_zobrist_hash_toggle_castling_rights(&mut self, castling_rights: u8) {
         self.current_position_hash ^= ZOBRIST_CASTLING_RIGHTS_TABLE[castling_rights as usize];
     }
 
-    pub fn update_zobrist_hash_toggle_turn(&mut self) {
+    pub(super) fn update_zobrist_hash_toggle_turn(&mut self) {
         self.current_position_hash ^= ZOBRIST_TURN;
     }
 
-    pub fn current_position_hash(&self) -> u64 {
+    pub(super) fn current_position_hash(&self) -> u64 {
         self.current_position_hash
     }
 }

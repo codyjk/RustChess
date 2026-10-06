@@ -4,16 +4,21 @@
 //! - `#[inline]` on `get_rook_targets` and `get_bishop_targets`: 0.9% improvement
 //! - `#[inline(always)]` on `magic_index` for guaranteed inlining in hot paths
 
-use common::bitboard::{
-    bitboard::Bitboard,
-    square::{Square, ORDERED_SQUARES},
-};
+use common::bitboard::bitboard::Bitboard;
+use common::bitboard::square::{Square, ORDERED_SQUARES};
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
-include!(concat!(env!("OUT_DIR"), "/magic_table.rs"));
+// The build script writes `pub` items. Only this file uses them.
+#[expect(unreachable_pub)]
+mod generated {
+    use super::MagicEntry;
 
-pub struct MagicEntry {
+    include!(concat!(env!("OUT_DIR"), "/magic_table.rs"));
+}
+use generated::*;
+
+pub(super) struct MagicEntry {
     mask: u64,
     magic: u64,
     shift: u8,
@@ -21,7 +26,7 @@ pub struct MagicEntry {
 }
 
 #[derive(Clone)]
-pub struct MagicTable {
+pub(super) struct MagicTable {
     rook_table: Vec<Bitboard>,
     bishop_table: Vec<Bitboard>,
 }
@@ -47,20 +52,20 @@ impl Default for MagicTable {
 }
 
 impl MagicTable {
-    pub fn new() -> Self {
+    pub(super) fn new() -> Self {
         Default::default()
     }
 
     #[inline]
     #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
-    pub fn get_rook_targets(&self, square: Square, blockers: Bitboard) -> Bitboard {
+    pub(super) fn get_rook_targets(&self, square: Square, blockers: Bitboard) -> Bitboard {
         let magic = &ROOK_MAGICS[square.index() as usize];
         self.rook_table[magic_index(magic, blockers)]
     }
 
     #[inline]
     #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
-    pub fn get_bishop_targets(&self, square: Square, blockers: Bitboard) -> Bitboard {
+    pub(super) fn get_bishop_targets(&self, square: Square, blockers: Bitboard) -> Bitboard {
         let magic = &BISHOP_MAGICS[square.index() as usize];
         self.bishop_table[magic_index(magic, blockers)]
     }
@@ -134,12 +139,11 @@ fn magic_index(entry: &MagicEntry, blockers: Bitboard) -> usize {
 mod tests {
     use common::bitboard::*;
 
-    use crate::{
-        board::{color::Color, piece::Piece, Board},
-        chess_position,
-    };
-
     use super::*;
+    use crate::board::color::Color;
+    use crate::board::piece::Piece;
+    use crate::board::Board;
+    use crate::chess_position;
 
     #[test]
     fn test_get_rook_targets() {

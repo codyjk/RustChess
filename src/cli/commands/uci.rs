@@ -6,7 +6,7 @@ use super::Command;
 
 /// UCI protocol mode - starts UCI interface for external chess GUIs
 #[derive(structopt::StructOpt)]
-pub struct UciArgs {
+pub(crate) struct UciArgs {
     // No arguments needed for UCI mode
 }
 

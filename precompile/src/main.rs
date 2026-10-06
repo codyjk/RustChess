@@ -1,7 +1,10 @@
-use std::{fs::File, io::BufWriter, path::PathBuf};
+use std::fs::File;
+use std::io::BufWriter;
+use std::path::PathBuf;
 
 use precompile::book::book_generator::generate_opening_book;
-use precompile::{magic::find_magics::find_and_write_all_magics, zobrist::write_zobrist_tables};
+use precompile::magic::find_magics::find_and_write_all_magics;
+use precompile::zobrist::write_zobrist_tables;
 
 fn file_exists_in_build_cache(file_name: &str) -> bool {
     let mut out: PathBuf = std::env::var("OUT_DIR").unwrap().into();

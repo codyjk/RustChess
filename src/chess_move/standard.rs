@@ -1,27 +1,27 @@
 use core::fmt;
 
-use crate::board::{
-    castle_rights::CastleRights, color::Color, error::BoardError, piece::Piece, Board,
-};
-use common::bitboard::{
-    bitboard::Bitboard,
-    square::{self, *},
-};
+use common::bitboard::bitboard::Bitboard;
+use common::bitboard::square::*;
 use log::debug;
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
-use super::{
-    capture::Capture, chess_move_effect::ChessMoveEffect, pawn_promotion::PawnPromotionChessMove,
-    traits::ChessMoveType,
-};
+use super::capture::Capture;
+use super::chess_move_effect::ChessMoveEffect;
+use super::pawn_promotion::PawnPromotionChessMove;
+use super::traits::ChessMoveType;
+use crate::board::castle_rights::CastleRights;
+use crate::board::color::Color;
+use crate::board::error::BoardError;
+use crate::board::piece::Piece;
+use crate::board::Board;
 
 /// Represents a standard chess move. A standard move is a move that does not involve
 /// pawn promotion, en passant, or castling.
 #[derive(Clone, Eq)]
 pub struct StandardChessMove {
-    from_square: square::Square,
-    to_square: square::Square,
+    from_square: Square,
+    to_square: Square,
     captures: Option<Capture>,
     effect: Option<ChessMoveEffect>,
 }
@@ -53,11 +53,7 @@ impl PartialOrd for StandardChessMove {
 }
 
 impl StandardChessMove {
-    pub fn new(
-        from_square: square::Square,
-        to_square: square::Square,
-        captures: Option<Capture>,
-    ) -> Self {
+    pub fn new(from_square: Square, to_square: Square, captures: Option<Capture>) -> Self {
         Self {
             from_square,
             to_square,
@@ -66,11 +62,11 @@ impl StandardChessMove {
         }
     }
 
-    pub fn to_square(&self) -> square::Square {
+    pub fn to_square(&self) -> Square {
         self.to_square
     }
 
-    pub fn from_square(&self) -> square::Square {
+    pub fn from_square(&self) -> Square {
         self.from_square
     }
 
@@ -104,11 +100,8 @@ impl StandardChessMove {
         let expected_capture_piece_and_color =
             captures.map(|capture| (capture.0, color_of_piece_to_move.opposite()));
         if captured_piece_and_color != expected_capture_piece_and_color {
-            debug!("captured piece and color: {:?}", captured_piece_and_color);
-            debug!(
-                "expected capture piece and color: {:?}",
-                expected_capture_piece_and_color
-            );
+            debug!("captured piece and color: {captured_piece_and_color:?}");
+            debug!("expected capture piece and color: {expected_capture_piece_and_color:?}");
             return Err(BoardError::UnexpectedCaptureResultError);
         }
 
@@ -222,11 +215,11 @@ impl StandardChessMove {
 }
 
 impl ChessMoveType for StandardChessMove {
-    fn from_square(&self) -> square::Square {
+    fn from_square(&self) -> Square {
         self.from_square
     }
 
-    fn to_square(&self) -> square::Square {
+    fn to_square(&self) -> Square {
         self.to_square
     }
 
@@ -251,9 +244,9 @@ impl ChessMoveType for StandardChessMove {
 fn get_en_passant_target_square(
     piece_to_move: Piece,
     color: Color,
-    from_square: square::Square,
-    to_square: square::Square,
-) -> Option<square::Square> {
+    from_square: Square,
+    to_square: Square,
+) -> Option<Square> {
     if piece_to_move != Piece::Pawn {
         return None;
     }
@@ -276,13 +269,13 @@ fn get_en_passant_target_square(
         Color::White => from_square.index() + 8,
         Color::Black => from_square.index() - 8,
     };
-    Some(square::Square::new(target_index))
+    Some(Square::new(target_index))
 }
 
 fn get_lost_castle_rights_if_rook_or_king_moved(
     piece_to_move: Piece,
     color: Color,
-    from_square: square::Square,
+    from_square: Square,
 ) -> CastleRights {
     match (piece_to_move, color, from_square) {
         (Piece::Rook, Color::White, sq) if sq == A1 => CastleRights::white_queenside(),
@@ -301,7 +294,7 @@ fn get_lost_castle_rights_if_rook_or_king_moved(
 
 fn get_lost_castle_rights_if_rook_taken(
     captured_piece: Option<(Piece, Color)>,
-    to_square: square::Square,
+    to_square: Square,
 ) -> CastleRights {
     match (captured_piece, to_square) {
         (Some((Piece::Rook, Color::White)), sq) if sq == A1 => CastleRights::white_queenside(),
@@ -337,7 +330,7 @@ impl fmt::Display for StandardChessMove {
 
 impl fmt::Debug for StandardChessMove {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        format!("{}", self).fmt(f)
+        format!("{self}").fmt(f)
     }
 }
 
@@ -389,20 +382,20 @@ mod tests {
     #[test]
     fn test_undo_pawn_move() {
         let mut board = Board::default();
-        let original_board = format!("{}", board);
+        let original_board = format!("{board}");
 
         let chess_move = std_move!(A2, A4);
         chess_move.apply(&mut board).unwrap();
         chess_move.undo(&mut board).unwrap();
 
-        let result_board = format!("{}", board);
+        let result_board = format!("{board}");
         assert_eq!(original_board, result_board);
     }
 
     #[test]
     fn test_undo_knight_move() {
         let mut board = Board::default();
-        let original_board = format!("{}", board);
+        let original_board = format!("{board}");
 
         let chess_move = std_move!(B1, C3);
         chess_move.apply(&mut board).unwrap();
@@ -412,7 +405,7 @@ mod tests {
         chess_move_2.apply(&mut board).unwrap();
         chess_move_2.undo(&mut board).unwrap();
 
-        let result_board = format!("{}", board);
+        let result_board = format!("{board}");
         assert_eq!(original_board, result_board);
     }
 

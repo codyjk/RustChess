@@ -2,18 +2,22 @@
 
 use structopt::StructOpt;
 
-use crate::cli::commands::{
-    benchmark_alpha_beta::BenchmarkAlphaBetaArgs, calculate_best_move::CalculateBestMoveArgs,
-    count_positions::CountPositionsArgs, determine_stockfish_elo::DetermineStockfishEloArgs,
-    play::PlayArgs, pvp::PvpArgs, solve_puzzles::SolvePuzzlesArgs, uci::UciArgs, watch::WatchArgs,
-};
+use crate::cli::commands::benchmark_alpha_beta::BenchmarkAlphaBetaArgs;
+use crate::cli::commands::calculate_best_move::CalculateBestMoveArgs;
+use crate::cli::commands::count_positions::CountPositionsArgs;
+use crate::cli::commands::determine_stockfish_elo::DetermineStockfishEloArgs;
+use crate::cli::commands::play::PlayArgs;
+use crate::cli::commands::pvp::PvpArgs;
+use crate::cli::commands::solve_puzzles::SolvePuzzlesArgs;
+use crate::cli::commands::uci::UciArgs;
+use crate::cli::commands::watch::WatchArgs;
 
 #[derive(StructOpt)]
 #[structopt(
     name = "chess",
     about = "A classical chess engine implemented in Rust ♛"
 )]
-pub enum Chess {
+pub(crate) enum Chess {
     #[structopt(
         name = "play",
         about = "Play a game against the computer, which will search for the best move using alpha-beta pruning at the given `--depth` (default: 4). Your starting color will be chosen at random unless you specify with `--color`. The initial position can be specified using FEN notation with `--fen` (default: starting position)."

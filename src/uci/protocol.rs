@@ -5,12 +5,11 @@ use std::str::FromStr;
 
 use common::bitboard::Square;
 
+use super::command_parser::UciCommand;
+use super::response_formatter::UciResponseFormatter;
 use crate::board::piece::Piece;
 use crate::board::Board;
 use crate::game::engine::{Engine, EngineConfig};
-
-use super::command_parser::UciCommand;
-use super::response_formatter::UciResponseFormatter;
 
 /// Current state of the UCI protocol
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -136,7 +135,7 @@ impl UciProtocol {
                         let uci_move = best_move.to_uci();
                         Some(UciResponseFormatter::format_bestmove_response(&uci_move))
                     }
-                    Err(e) => Some(UciResponseFormatter::format_error(&format!("{:?}", e))),
+                    Err(e) => Some(UciResponseFormatter::format_error(&format!("{e:?}"))),
                 }
             }
 
@@ -160,8 +159,7 @@ impl UciProtocol {
             UciCommand::Unknown(cmd) => {
                 if !cmd.is_empty() {
                     Some(UciResponseFormatter::format_error(&format!(
-                        "Unknown command: {}",
-                        cmd
+                        "Unknown command: {cmd}"
                     )))
                 } else {
                     None
@@ -174,7 +172,7 @@ impl UciProtocol {
     fn set_position(&mut self, fen: Option<String>, moves: Vec<String>) -> Result<(), String> {
         // Create board from FEN or use starting position
         let board = if let Some(fen_string) = fen {
-            Board::from_str(&fen_string).map_err(|e| format!("Invalid FEN: {:?}", e))?
+            Board::from_str(&fen_string).map_err(|e| format!("Invalid FEN: {e:?}"))?
         } else {
             Board::default()
         };
@@ -198,7 +196,7 @@ impl UciProtocol {
     fn apply_uci_move(&mut self, uci_move: &str) -> Result<(), String> {
         // UCI moves are in format "e2e4" or "e7e8q" (with promotion)
         if uci_move.len() < 4 || uci_move.len() > 5 {
-            return Err(format!("Invalid UCI move format: {}", uci_move));
+            return Err(format!("Invalid UCI move format: {uci_move}"));
         }
 
         let from_square = Square::from_algebraic(&uci_move[0..2])
@@ -207,16 +205,16 @@ impl UciProtocol {
             .ok_or_else(|| format!("Invalid to square: {}", &uci_move[2..4]))?;
 
         let promotion = uci_move.chars().nth(4).map(|c| match c {
-            'q' => Piece::Queen,
             'r' => Piece::Rook,
             'b' => Piece::Bishop,
             'n' => Piece::Knight,
+            // 'q' and any unknown character promote to a queen.
             _ => Piece::Queen,
         });
 
         self.engine
             .make_move_by_squares_with_promotion(from_square, to_square, promotion)
-            .map_err(|e| format!("Invalid move: {:?}", e))?;
+            .map_err(|e| format!("Invalid move: {e:?}"))?;
 
         // Toggle turn after successful move
         self.engine.board_mut().toggle_turn();
@@ -242,7 +240,7 @@ impl UciProtocol {
                 Ok(cmd) => cmd,
                 Err(e) => {
                     let error_response = UciResponseFormatter::format_error(&e);
-                    writeln!(stdout, "{}", error_response).ok();
+                    writeln!(stdout, "{error_response}").ok();
                     stdout.flush().ok();
                     continue;
                 }
@@ -250,7 +248,7 @@ impl UciProtocol {
 
             // Execute command
             if let Some(response) = self.execute_command(command) {
-                writeln!(stdout, "{}", response).ok();
+                writeln!(stdout, "{response}").ok();
                 stdout.flush().ok();
             }
 

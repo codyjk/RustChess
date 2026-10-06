@@ -1,9 +1,11 @@
-use fastrand;
 use std::time::Duration;
 
 use chess::board::Board;
-use chess::game::{engine::EngineConfig, mode::ComputerVsComputer, r#loop::GameLoop};
+use chess::game::engine::EngineConfig;
+use chess::game::mode::ComputerVsComputer;
+use chess::game::r#loop::GameLoop;
 use criterion::{criterion_group, criterion_main, Criterion};
+use fastrand;
 
 fn criterion_benchmark(c: &mut Criterion) {
     fastrand::seed(1337);

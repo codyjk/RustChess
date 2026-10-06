@@ -8,7 +8,7 @@ pub enum BoardError {
     SquareOccupiedBoardPutError,
     #[error("Cannot apply chess move, the `from` square is empty")]
     FromSquareIsEmptyMoveApplicationError,
-    #[error("Cannot applychess move, the `to` square is empty")]
+    #[error("Cannot apply chess move, the `to` square is empty")]
     ToSquareIsEmptyMoveApplicationError,
     #[error("Cannot apply chess move, the expected capture result is different than what is on the target square")]
     ToSquareIsEmptyMoveUndoError,

@@ -51,7 +51,7 @@ impl fmt::Display for Color {
             Color::Black => "black",
             Color::White => "white",
         };
-        write!(f, "{}", color_str)
+        write!(f, "{color_str}")
     }
 }
 

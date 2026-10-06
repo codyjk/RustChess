@@ -17,10 +17,9 @@ pub fn generate_opening_book(input_file: &str, out: &mut BufWriter<File>) -> std
             writeln!(
                 out,
                 "    book.add_line(OpeningLine {{
-        name: String::from(\"{}\"),
-        moves: String::from(\"{}\"),
-    }});",
-                name, moves
+        name: String::from(\"{name}\"),
+        moves: String::from(\"{moves}\"),
+    }});"
             )?;
         }
     }

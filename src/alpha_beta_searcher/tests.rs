@@ -99,9 +99,9 @@ impl Evaluator<NimState> for NimEvaluator {
         if state.pile == 0 {
             // Current player has no moves - previous player took the last piece and won
             if state.is_player_one_turn {
-                -1000 - remaining_depth as i16
+                -1000 - i16::from(remaining_depth)
             } else {
-                1000 + remaining_depth as i16
+                1000 + i16::from(remaining_depth)
             }
         } else {
             // pile % 4 == 0 is a losing position for the player to move
@@ -1388,9 +1388,9 @@ fn test_alpha_beta_best_move_is_last() {
         fn evaluate(&self, state: &mut NimState, remaining_depth: u8) -> i16 {
             if state.pile == 0 {
                 if state.is_player_one_turn {
-                    -1000 - remaining_depth as i16
+                    -1000 - i16::from(remaining_depth)
                 } else {
-                    1000 + remaining_depth as i16
+                    1000 + i16::from(remaining_depth)
                 }
             } else {
                 if state.pile == 1 {
@@ -1438,9 +1438,9 @@ fn test_alpha_beta_best_move_is_first() {
         fn evaluate(&self, state: &mut NimState, remaining_depth: u8) -> i16 {
             if state.pile == 0 {
                 if state.is_player_one_turn {
-                    -1000 - remaining_depth as i16
+                    -1000 - i16::from(remaining_depth)
                 } else {
-                    1000 + remaining_depth as i16
+                    1000 + i16::from(remaining_depth)
                 }
             } else {
                 if state.pile == 2 {
@@ -1523,7 +1523,7 @@ fn test_quiescence_alpha_update() {
             (1..=std::cmp::min(3, state.pile))
                 .map(|take| ImprovingTacticalMove {
                     take,
-                    improvement: take as i16 * 10,
+                    improvement: i16::from(take) * 10,
                 })
                 .collect()
         }

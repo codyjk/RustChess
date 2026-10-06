@@ -1,7 +1,9 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use common::bitboard::Square;
 use crossterm::event::{self, Event, KeyCode, KeyModifiers};
+use thiserror::Error;
 
 use crate::alpha_beta_searcher::{SearchContext, SearchError};
 use crate::board::color::Color;
@@ -15,8 +17,6 @@ use crate::chess_search::search_best_move_with_history;
 use crate::evaluate;
 use crate::input_handler::MoveInput;
 use crate::move_generator::{self, GameEnding, MoveGenerator};
-use common::bitboard::Square;
-use thiserror::Error;
 
 /// Contempt factor magnitude in centipawns. The engine scores draws as slightly
 /// worse than neutral to prefer playing on. The sign is flipped based on the
@@ -320,8 +320,7 @@ impl Engine {
             }
 
             let next_moves = self.book.get_next_moves(self.get_book_line());
-            let book_move =
-                crate::book::BookMove::new(chess_move.from_square(), chess_move.to_square());
+            let book_move = BookMove::new(chess_move.from_square(), chess_move.to_square());
             let is_in_book = next_moves.iter().any(|(mv, _)| *mv == book_move);
 
             if !is_in_book {
@@ -510,13 +509,13 @@ pub struct SearchStats {
 // Tests
 #[cfg(test)]
 mod tests {
+    use common::bitboard::*;
+
     use super::*;
     use crate::board::castle_rights::CastleRights;
     use crate::board::piece::Piece;
     use crate::chess_move::standard::StandardChessMove;
-    use crate::chess_position;
-    use crate::{checkmate_move, std_move};
-    use common::bitboard::*;
+    use crate::{checkmate_move, chess_position, std_move};
 
     #[test]
     fn test_find_mate_in_1_white() {
@@ -679,10 +678,7 @@ mod tests {
 
         let game_over = engine.check_game_over();
         assert!(
-            matches!(
-                game_over,
-                Some(crate::move_generator::GameEnding::Checkmate)
-            ),
+            matches!(game_over, Some(GameEnding::Checkmate)),
             "Should detect checkmate, got {:?}",
             game_over
         );
@@ -784,7 +780,7 @@ mod tests {
 
         let game_over = engine.check_game_over();
         assert!(
-            matches!(game_over, Some(crate::move_generator::GameEnding::Draw)),
+            matches!(game_over, Some(GameEnding::Draw)),
             "Should detect threefold repetition as draw, got {:?}",
             game_over
         );

@@ -34,7 +34,7 @@ impl HistoryTable {
     pub fn record_cutoff(&self, from: Square, to: Square, depth: u8) {
         let idx = Self::index(from, to);
         // Weight by depth: deeper cutoffs are more significant
-        let bonus = (depth as u32 + 1) * (depth as u32 + 1);
+        let bonus = (u32::from(depth) + 1) * (u32::from(depth) + 1);
         self.table[idx].fetch_add(bonus, Ordering::Relaxed);
     }
 
@@ -47,7 +47,7 @@ impl HistoryTable {
 
     /// Ages all entries by dividing by 2, preventing unbounded growth.
     pub fn age(&self) {
-        for entry in self.table.iter() {
+        for entry in &self.table {
             let current = entry.load(Ordering::Relaxed);
             entry.store(current / 2, Ordering::Relaxed);
         }
@@ -55,7 +55,7 @@ impl HistoryTable {
 
     /// Clears all history entries.
     pub fn clear(&self) {
-        for entry in self.table.iter() {
+        for entry in &self.table {
             entry.store(0, Ordering::Relaxed);
         }
     }

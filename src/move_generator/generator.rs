@@ -12,24 +12,27 @@
 //!   with conditional parallelization based on move count (>= 10 moves). This improves CPU
 //!   utilization across all threads and reduces thread synchronization overhead.
 
+use common::bitboard::{Bitboard, *};
 use rayon::prelude::*;
 use smallvec::{smallvec, SmallVec};
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
-use common::bitboard::{Bitboard, *};
-
-use crate::board::{castle_rights::CastleRights, color::Color, piece::Piece, Board};
-use crate::chess_move::{
-    capture::Capture, castle::CastleChessMove, chess_move::ChessMove,
-    chess_move_effect::ChessMoveEffect, en_passant::EnPassantChessMove,
-    pawn_promotion::PawnPromotionChessMove, standard::StandardChessMove,
-};
-
 use super::rules::{player_is_in_check, player_is_in_checkmate};
 use super::targets::{
     generate_pawn_attack_targets, generate_pawn_move_targets, PieceTargetList, PinInfo, Targets,
 };
+use crate::board::castle_rights::CastleRights;
+use crate::board::color::Color;
+use crate::board::piece::Piece;
+use crate::board::Board;
+use crate::chess_move::capture::Capture;
+use crate::chess_move::castle::CastleChessMove;
+use crate::chess_move::chess_move::ChessMove;
+use crate::chess_move::chess_move_effect::ChessMoveEffect;
+use crate::chess_move::en_passant::EnPassantChessMove;
+use crate::chess_move::pawn_promotion::PawnPromotionChessMove;
+use crate::chess_move::standard::StandardChessMove;
 
 pub const PAWN_PROMOTIONS: [Piece; 4] = [Piece::Queen, Piece::Rook, Piece::Bishop, Piece::Knight];
 
@@ -169,7 +172,7 @@ impl MoveGenerator {
         } else {
             // Sequential path: no cloning needed, use apply/undo pattern
             let mut inner_count = 0;
-            for chess_move in candidates.iter() {
+            for chess_move in &candidates {
                 chess_move
                     .apply(board)
                     .expect("move application should succeed in position counting");
@@ -227,7 +230,7 @@ fn count_positions_inner(
         count += inner_counts.sum::<usize>()
     } else {
         // Sequential for shallow depths or small move lists
-        for chess_move in candidates.iter() {
+        for chess_move in &candidates {
             chess_move
                 .apply(board)
                 .expect("move application should succeed in position counting");
@@ -404,7 +407,7 @@ fn generate_knight_captures(
     piece_targets.retain(|(square, _)| !pin_info.is_pinned(*square));
 
     // Restrict to captures only
-    for (_, target_bitboard) in piece_targets.iter_mut() {
+    for (_, target_bitboard) in &mut piece_targets {
         *target_bitboard &= opponent_pieces;
     }
 
@@ -424,7 +427,7 @@ fn generate_sliding_captures(
     let mut piece_targets: PieceTargetList = smallvec![];
     targets.generate_sliding_targets(&mut piece_targets, board, color);
 
-    for (square, target_bitboard) in piece_targets.iter_mut() {
+    for (square, target_bitboard) in &mut piece_targets {
         if pin_info.is_pinned(*square) {
             *target_bitboard &= pin_info.pin_ray(*square);
         }
@@ -447,7 +450,7 @@ fn generate_king_captures(
     let mut piece_targets: PieceTargetList = smallvec![];
     targets.generate_targets_from_precomputed_tables(&mut piece_targets, board, color, Piece::King);
 
-    for (_, target_bitboard) in piece_targets.iter_mut() {
+    for (_, target_bitboard) in &mut piece_targets {
         *target_bitboard &= opponent_pieces;
     }
 
@@ -473,7 +476,7 @@ fn generate_pawn_tactical_moves(
     };
 
     // Generate pawn captures
-    for &(piece_square, target) in attack_targets.iter() {
+    for &(piece_square, target) in &attack_targets {
         if target.overlaps(opponent_pieces) {
             let mut capture_targets = target & opponent_pieces;
             if pin_info.is_pinned(piece_square) {
@@ -539,7 +542,7 @@ fn generate_pawn_moves(moves: &mut ChessMoveList, board: &Board, color: Color, p
     };
 
     // Restrict pinned pawns to their pin rays
-    for (square, target_bitboard) in piece_targets.iter_mut() {
+    for (square, target_bitboard) in &mut piece_targets {
         if pin_info.is_pinned(*square) {
             let pin_ray = pin_info.pin_ray(*square);
             *target_bitboard &= pin_ray;
@@ -675,7 +678,7 @@ fn generate_sliding_moves(
     targets.generate_sliding_targets(&mut piece_targets, board, color);
 
     // Restrict pinned sliding pieces to only move along their pin ray
-    for (square, target_bitboard) in piece_targets.iter_mut() {
+    for (square, target_bitboard) in &mut piece_targets {
         if pin_info.is_pinned(*square) {
             let pin_ray = pin_info.pin_ray(*square);
             *target_bitboard &= pin_ray; // Restrict targets to pin ray only
@@ -906,12 +909,13 @@ fn remove_invalid_moves(
 
 #[cfg(test)]
 mod tests {
+    use smallvec::smallvec;
+
     use super::*;
     use crate::chess_move::chess_move::ChessMove;
     use crate::{
         castle_kingside, castle_queenside, chess_position, en_passant_move, promotion, std_move,
     };
-    use smallvec::smallvec;
 
     #[test]
     fn test_generate_pawn_moves() {
@@ -1415,7 +1419,7 @@ mod tests {
     }
 
     #[test]
-    pub fn test_generate_castle_moves_blocked() {
+    fn test_generate_castle_moves_blocked() {
         let board = chess_position! {
             ........
             ........
@@ -1463,7 +1467,7 @@ mod tests {
         // In double check, only king moves are legal
         // King can move to D3, D4, D5, E3, E5, F3, F4, F5 (if not attacked)
         // All moves should be king moves
-        for chess_move in moves.iter() {
+        for chess_move in &moves {
             let from = chess_move.from_square();
             assert!(
                 from == E4,
@@ -1496,7 +1500,7 @@ mod tests {
         let moves = move_gen.generate_moves(&mut board, Color::White);
 
         // King is in check from rook at A4, so castling should not be possible
-        for chess_move in moves.iter() {
+        for chess_move in &moves {
             if let ChessMove::Castle(_) = chess_move {
                 panic!("Castling should not be generated when in check");
             }
@@ -1523,7 +1527,7 @@ mod tests {
         let moves = move_gen.generate_moves(&mut board, Color::White);
 
         // Knight at C4 is pinned by rook at A4 and should not be able to move
-        for chess_move in moves.iter() {
+        for chess_move in &moves {
             let from = chess_move.from_square();
             assert_ne!(from, C4, "Pinned knight at C4 should not be able to move");
         }
@@ -1583,8 +1587,7 @@ mod tests {
 
             assert_eq!(
                 filtered, tactical_sorted,
-                "Tactical moves should match filtered all-moves for {:?}",
-                color
+                "Tactical moves should match filtered all-moves for {color:?}"
             );
         }
     }

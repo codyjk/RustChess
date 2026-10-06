@@ -1,0 +1,13 @@
+# Configuration for the typos spell checker. `make lint` runs it.
+
+[files]
+# Generated flamegraph image.
+extend-exclude = ["*.svg"]
+
+[default]
+# Rows of ASCII chess boards in tests and benchmarks, for example "....PN..".
+extend-ignore-re = ["(?m)^\\s*[KQRBNPkqrbnp.]{8}$"]
+
+[default.extend-words]
+# The terminal UI crate.
+ratatui = "ratatui"

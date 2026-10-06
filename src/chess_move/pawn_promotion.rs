@@ -4,12 +4,13 @@ use common::bitboard::Square;
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
-use crate::board::{error::BoardError, piece::Piece, Board};
-
 use super::capture::Capture;
 use super::chess_move_effect::ChessMoveEffect;
 use super::standard::StandardChessMove;
 use super::traits::ChessMoveType;
+use crate::board::error::BoardError;
+use crate::board::piece::Piece;
+use crate::board::Board;
 
 /// Represents a pawn promotion chess move. The board logic is implemented as
 /// a superset of a standard pawn move, but at the end, the pawn is replaced
@@ -194,7 +195,7 @@ impl fmt::Display for PawnPromotionChessMove {
 
 impl fmt::Debug for PawnPromotionChessMove {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        format!("{}", self).fmt(f)
+        format!("{self}").fmt(f)
     }
 }
 
@@ -210,10 +211,11 @@ macro_rules! promotion {
 
 #[cfg(test)]
 mod tests {
-    use crate::{board::color::Color, chess_position};
     use common::bitboard::*;
 
     use super::*;
+    use crate::board::color::Color;
+    use crate::chess_position;
 
     #[test]
     fn test_apply_and_undo_pawn_promotion() {

@@ -12,8 +12,9 @@ make setup
 
 This command does these steps:
 1. Installs the Rust toolchain that `rust-toolchain.toml` pins, with `rustfmt` and `clippy`. This step needs rustup 1.28 or later.
-2. Installs the cargo tools that the Makefile uses (`samply`, `cargo-nextest`, `cargo-machete`, `cargo-deny`). It uses `cargo binstall` if it is available, and `cargo install` if not.
-3. Sets `core.hooksPath` to `.githooks`, so that the pre-commit hook runs.
+2. Installs a pinned nightly toolchain with `rustfmt` only. `make fmt` and `make lint` use it to group and merge imports. `make toolchains` does steps 1 and 2 only.
+3. Installs the cargo tools that the Makefile uses (`samply`, `cargo-nextest`, `cargo-machete`, `cargo-deny`, `typos-cli`, `taplo-cli`). It uses `cargo binstall` if it is available, and `cargo install` if not.
+4. Sets `core.hooksPath` to `.githooks`, so that the pre-commit hook runs.
 
 ### Building and Running
 
@@ -48,12 +49,15 @@ make lint
 # Check perft at depth 5 (move generation correctness)
 make perft
 
+# Check for source files that no module declares
+make modules
+
 # Check dependencies: unused crates (cargo-machete), and advisories, bans,
 # licenses, and sources (cargo-deny, configured in deny.toml).
 # This needs network access, because cargo-deny downloads the advisory database.
 make deps
 
-# Run the same checks as CI (lint, deps, test, perft)
+# Run the same checks as CI (lint, modules, deps, test, perft)
 make ci
 
 # Profile perft at depth 6 with samply
@@ -224,14 +228,13 @@ The codebase follows idiomatic Rust module organization practices:
 
 ### Import Organization
 
-All imports follow this ordering standard. Stable rustfmt does not enforce it, so keep this order by hand:
+All imports follow this ordering standard. `make fmt` applies it, and `make lint` checks it. Both use nightly rustfmt with `group_imports = "StdExternalCrate"` and `imports_granularity = "Module"`:
 
-1. Standard library (`std::`, `core::`)
-2. External crates (`common`, `rayon`, `smallvec`, etc.)
-3. Crate imports (`crate::`)
-4. Relative imports (`super::`, `self::`)
+1. Standard library (`std::`, `core::`, `alloc::`)
+2. External crates (for example `common`, `rayon`, `smallvec`)
+3. Local imports: `self::`, then `super::`, then `crate::`, with no blank line between them
 
-Separate groups with blank lines. Alphabetically sort within groups.
+Put a blank line between groups. Each `use` statement imports from one module. rustfmt sorts the statements in each group.
 
 Example:
 ```rust
@@ -241,17 +244,19 @@ use std::str::FromStr;
 use common::bitboard::Square;
 use rayon::prelude::*;
 
+use super::helper::Helper;
 use crate::board::Board;
 use crate::chess_move::ChessMove;
-
-use super::helper::Helper;
 ```
 
 ### Pre-Commit Hook
 
 The hook is `.githooks/pre-commit`. `make setup` installs it. It runs `make lint` before each commit:
-- `cargo fmt --all -- --check` - Verify formatting in all packages
-- `cargo clippy --lib --bins --tests -- -D warnings` - Enforce zero warnings, including in tests
+- Nightly `cargo fmt --all -- --check` - Verify Rust formatting and import order in all packages
+- `taplo fmt --check` - Verify TOML formatting (configured in `.taplo.toml`)
+- `cargo clippy --workspace ... -D warnings` - Enforce zero warnings in all packages, including tests, with default features and with all features. `[workspace.lints]` in the root `Cargo.toml` sets the extra lints.
+- `typos` - Check spelling (configured in `_typos.toml`)
+- `scripts/check-orphans.sh` - Find source files that no module declares
 
 If a check fails, git rejects the commit. Fix the issues, then commit again.
 

@@ -1,11 +1,12 @@
 use common::bitboard::{Square, C1, C8, E1, E8, G1, G8};
 
-use crate::{
-    board::{color::Color, piece::Piece, Board},
-    move_generator::{ChessMoveList, MoveGenerator},
-};
-
-use super::{castle::CastleChessMove, chess_move::ChessMove, chess_move_effect::ChessMoveEffect};
+use super::castle::CastleChessMove;
+use super::chess_move::ChessMove;
+use super::chess_move_effect::ChessMoveEffect;
+use crate::board::color::Color;
+use crate::board::piece::Piece;
+use crate::board::Board;
+use crate::move_generator::{ChessMoveList, MoveGenerator};
 
 const CAPTURE_CHAR: &str = "x";
 const CASTLE_KINGSIDE_CHARS: &str = "O-O";
@@ -65,23 +66,15 @@ fn chess_move_to_algebraic_notation(
     let promotion_chars = get_promotion_chars(chess_move);
 
     let algebraic_move = format!(
-        "{}{}{}{}{}{}",
-        piece_char,
-        disambiguating_char,
-        capture_char,
-        target_square_chars,
-        promotion_chars,
-        check_or_checkmate_char
+        "{piece_char}{disambiguating_char}{capture_char}{target_square_chars}{promotion_chars}{check_or_checkmate_char}"
     );
     Ok(algebraic_move)
 }
 
 fn algebraic_castle(castle_move: &CastleChessMove) -> String {
     match (castle_move.from_square(), castle_move.to_square()) {
-        (E1, G1) => CASTLE_KINGSIDE_CHARS.to_string(),
-        (E8, G8) => CASTLE_KINGSIDE_CHARS.to_string(),
-        (E1, C1) => CASTLE_QUEENSIDE_CHARS.to_string(),
-        (E8, C8) => CASTLE_QUEENSIDE_CHARS.to_string(),
+        (E1, G1) | (E8, G8) => CASTLE_KINGSIDE_CHARS.to_string(),
+        (E1, C1) | (E8, C8) => CASTLE_QUEENSIDE_CHARS.to_string(),
         _ => panic!("Invalid castle move"),
     }
 }
@@ -198,18 +191,17 @@ fn get_promotion_chars(chess_move: &ChessMove) -> String {
 mod tests {
     use common::bitboard::*;
 
+    use super::*;
     use crate::board::castle_rights::CastleRights;
     use crate::chess_move::capture::Capture;
-    use crate::{
-        castle_kingside, castle_queenside, check_move, checkmate_move, chess_position,
-        en_passant_move, promotion, std_move,
-    };
-
-    use super::*;
     use crate::chess_move::castle::CastleChessMove;
     use crate::chess_move::en_passant::EnPassantChessMove;
     use crate::chess_move::pawn_promotion::PawnPromotionChessMove;
     use crate::chess_move::standard::StandardChessMove;
+    use crate::{
+        castle_kingside, castle_queenside, check_move, checkmate_move, chess_position,
+        en_passant_move, promotion, std_move,
+    };
 
     macro_rules! assert_move_has_algebraic_notation {
         ($board:expr, $color:expr, $move:expr, $notation:expr) => {

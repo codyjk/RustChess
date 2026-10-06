@@ -5,7 +5,7 @@ use common::bitboard::Square;
 use super::Board;
 
 /// Converts a Board to FEN (Forsyth–Edwards Notation) string.
-pub fn to_fen(board: &Board) -> String {
+pub(super) fn to_fen(board: &Board) -> String {
     let mut fen = String::new();
 
     // 1. Piece placement

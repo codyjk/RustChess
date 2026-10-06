@@ -4,9 +4,8 @@ use std::str::FromStr;
 
 use crossterm::event::{self, Event, KeyCode, KeyModifiers};
 
-use crate::input_handler::InputError;
-
 use super::action::GameMode;
+use crate::input_handler::InputError;
 
 #[derive(Debug)]
 pub enum MenuInput {
@@ -69,10 +68,10 @@ impl FromStr for MenuInput {
 pub fn parse_menu_input() -> Result<MenuInput, InputError> {
     loop {
         if event::poll(std::time::Duration::from_millis(100)).map_err(|e| InputError::IOError {
-            error: format!("Failed to poll event: {}", e),
+            error: format!("Failed to poll event: {e}"),
         })? {
             if let Event::Key(key_event) = event::read().map_err(|e| InputError::IOError {
-                error: format!("Failed to read event: {}", e),
+                error: format!("Failed to read event: {e}"),
             })? {
                 // Handle Ctrl-C
                 if key_event.code == KeyCode::Char('c')

@@ -7,3 +7,6 @@ publish = false
 
 [dependencies]
 regex = { version = "1.5", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true

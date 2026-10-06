@@ -127,10 +127,7 @@ impl BenchmarkSummary {
 
     fn print(&self, depth: u8, parallel: bool) {
         println!("\n{}", "=".repeat(70));
-        println!(
-            "Alpha-Beta Performance Benchmark (depth: {}, parallel: {})",
-            depth, parallel
-        );
+        println!("Alpha-Beta Performance Benchmark (depth: {depth}, parallel: {parallel})");
         println!("{}", "=".repeat(70));
 
         for result in &self.results {
@@ -308,7 +305,7 @@ pub fn run_alpha_beta_benchmark(depth: u8, parallel: bool, position_filter: Opti
                 .collect();
 
             if filtered.is_empty() {
-                eprintln!("Error: No positions match filter '{}'", filter);
+                eprintln!("Error: No positions match filter '{filter}'");
                 eprintln!("\nAvailable positions:");
                 list_positions();
                 return;

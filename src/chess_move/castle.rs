@@ -4,12 +4,13 @@ use common::bitboard::{Bitboard, Square, *};
 #[cfg(feature = "instrumentation")]
 use tracing::instrument;
 
-use crate::board::{
-    castle_rights::CastleRights, color::Color, error::BoardError, piece::Piece, Board,
-};
-
 use super::chess_move_effect::ChessMoveEffect;
 use super::traits::ChessMoveType;
+use crate::board::castle_rights::CastleRights;
+use crate::board::color::Color;
+use crate::board::error::BoardError;
+use crate::board::piece::Piece;
+use crate::board::Board;
 
 /// Represents a castle move in chess.
 #[derive(Clone, Eq)]
@@ -270,7 +271,7 @@ impl fmt::Display for CastleChessMove {
 
 impl fmt::Debug for CastleChessMove {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        format!("{}", self).fmt(f)
+        format!("{self}").fmt(f)
     }
 }
 
@@ -294,10 +295,9 @@ macro_rules! castle_queenside {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::chess_move::chess_move::ChessMove;
     use crate::chess_position;
-
-    use super::*;
 
     #[test]
     fn test_apply_and_undo_castle_white_kingside() {

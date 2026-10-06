@@ -9,3 +9,6 @@ publish = false
 common = { path = "../common" }
 log = "0.4.14"
 fastrand = "2"
+
+[lints]
+workspace = true
