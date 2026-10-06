@@ -464,7 +464,7 @@ fn test_null_move_apply_undo_restores_board() {
 
 #[test]
 fn test_null_move_pruning_fires_in_middlegame() {
-    // Italian Game — rich middlegame, NMP should fire
+    // Italian Game: rich middlegame, NMP should fire
     let fen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
 
     let mut board = Board::from_str(fen).unwrap();
@@ -486,7 +486,7 @@ fn test_null_move_pruning_fires_in_middlegame() {
 
 #[test]
 fn test_null_move_preserves_mate_finding() {
-    // Mate in 1 — White queen can deliver checkmate
+    // Mate in 1: White queen can deliver checkmate
     let mut context = SearchContext::new(4);
     let mut board = chess_position! {
         .Q......
@@ -595,7 +595,7 @@ fn test_rfp_fires_for_minimizing_player() {
 
 #[test]
 fn test_rfp_skipped_when_in_check() {
-    // Black king is in check — RFP should NOT fire because should_skip_null_move
+    // Black king is in check: RFP should NOT fire because should_skip_null_move
     // returns true when in check.
     let mut board = chess_position! {
         ....k...
@@ -790,7 +790,7 @@ fn test_check_extension_fires_when_in_check() {
 #[test]
 fn test_check_extension_finds_deeper_mate() {
     // A mate-in-2 position that benefits from check extensions.
-    // White: Kc1, Qd1, Rb1 — Black: Ka2
+    // White: Kc1, Qd1, Rb1. Black: Ka2.
     // Without extensions at shallow depth, the engine might not find the forced mate.
     // Qa4+ Ka1 Qb3# (or other mating patterns)
     let mut context = SearchContext::new(4);
@@ -831,7 +831,7 @@ fn test_check_extension_finds_deeper_mate() {
 
 #[test]
 fn test_check_extension_does_not_fire_in_quiet_position() {
-    // Starting position — no checks should occur at depth 1
+    // Starting position: no checks should occur at depth 1
     let mut context = SearchContext::new(1);
 
     let mut board = Board::default();

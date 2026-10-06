@@ -59,7 +59,7 @@
 //!
 //! ## Check Extensions
 //! When the current player is in check, search depth is extended by 1 ply. Positions
-//! where a player is in check are tactically forcing — cutting search short here risks
+//! where a player is in check are tactically forcing: cutting search short here risks
 //! missing critical forced sequences. The extension is capped at depth 64 to prevent
 //! unbounded growth. Uses `Evaluator::is_in_check` to detect check positions.
 //!
@@ -1440,7 +1440,7 @@ where
     let mut move_count = 0;
 
     // Futility pruning: at shallow depths, skip quiet moves that can't reach the bound.
-    // Reuses the same margin and static_eval already computed for RFP above — both use
+    // Reuses the same margin and static_eval already computed for RFP above: both use
     // rfp_margin(depth) at the same depth, so whenever do_futility is true, static_eval
     // is guaranteed to already be Some from the RFP computation.
     let futility_margin = evaluator.rfp_margin(depth);

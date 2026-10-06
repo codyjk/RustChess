@@ -3,3 +3,4 @@
 /common/target
 *.cast
 *.log
+/node_modules

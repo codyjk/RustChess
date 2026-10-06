@@ -1,0 +1,7 @@
+# The project does not use em dashes. Use a colon, a comma, or two hyphens.
+extends: existence
+message: "Do not use an em dash. Use a colon, a comma, or two hyphens."
+level: error
+nonword: true
+tokens:
+  - '\x{2014}'

@@ -12,12 +12,14 @@ make dev              # Fast dev build (unoptimized)
 make test             # Run all tests (cargo test)
 make bench            # Run benchmarks (cargo bench)
 make fmt              # nightly rustfmt (groups imports) + taplo
-make lint             # rustfmt + taplo checks, clippy (workspace, default and all features), typos, orphan check
+make lint             # rustfmt + taplo checks, clippy (workspace, default and all features), typos, em dash check, orphan check
 make modules          # Find .rs files that no module declares
+make docs             # markdownlint + Vale (no em dashes) + local link check on the .md files
+make links            # Check all links in the docs, including external links
 make perft            # Perft depth 5 must equal 129421093
 make deps             # cargo machete (unused deps) + cargo deny (advisories, bans, licenses, sources); needs network
 make pre-commit       # lint + test
-make ci               # lint + modules + deps + test + perft (the same checks as GitHub Actions)
+make ci               # lint + docs + deps + test + perft (the same checks as GitHub Actions)
 make profile          # samply CPU profile of perft depth 6
 ```
 
@@ -33,24 +35,26 @@ Build with instrumentation: `cargo build --release --features instrumentation`
 
 Three-layer design separating generic search from chess-specific logic:
 
-1. **`alpha_beta_searcher/`**: Game-agnostic alpha-beta search with iterative deepening, aspiration windows, quiescence search, transposition table (fixed-size, lock-free `Vec<UnsafeCell<_>>`; each bucket has a depth-preferred slot and an always-replace slot), and killer moves (thread-local). Pruning: null move pruning, reverse futility pruning, futility pruning, late move reductions (logarithmic). Extensions: check extensions. Defines traits in `traits.rs`: `GameState`, `GameMove`, `MoveGenerator`, `Evaluator`, `MoveOrderer`. Tests use a Nim game implementation to validate the algorithm independently of chess.
+1. **`alpha_beta_searcher/`**: Game-agnostic alpha-beta search. It has iterative deepening, aspiration windows, quiescence search, and killer moves (thread-local). The transposition table is a fixed-size, lock-free `Vec<UnsafeCell<_>>`. Each bucket has a depth-preferred slot and an always-replace slot. Pruning: null move pruning, reverse futility pruning, futility pruning, late move reductions (logarithmic). Extensions: check extensions. Defines traits in `traits.rs`: `GameState`, `GameMove`, `MoveGenerator`, `Evaluator`, `MoveOrderer`. Tests use a Nim game implementation to validate the algorithm independently of chess.
 
-2. **`chess_search/`** — Implements the generic search traits for chess. `implementation.rs` bridges the search algorithm to chess types. `move_orderer.rs` handles PV moves, MVV-LVA capture ordering, killer moves, history heuristic, and incremental move selection (pick-best).
+2. **`chess_search/`**: Implements the generic search traits for chess. `implementation.rs` bridges the search algorithm to chess types. `move_orderer.rs` handles PV moves, MVV-LVA capture ordering, killer moves, history heuristic, and incremental move selection (pick-best).
 
-3. **`board/` + `move_generator/`** — Board state with bitboard representation, `StateStack` for undo (apply/undo pattern avoids cloning during search), and magic bitboard move generation. `chess_move/` has an enum with variants: Standard, Castle, EnPassant, PawnPromotion, each implementing `ChessMoveEffect`.
+3. **`board/` + `move_generator/`**: Board state with bitboard representation, `StateStack` for undo (apply/undo pattern avoids cloning during search), and magic bitboard move generation. `chess_move/` has an enum with variants: Standard, Castle, EnPassant, PawnPromotion, each implementing `ChessMoveEffect`.
 
 ### Other key modules
+
 - **`diagnostics/`**: Leaf utility (no `crate::` imports). Any layer can call `MemoryProfiler`. Calls in hot paths (`Board::clone`, `MoveGenerator::new`) are behind `#[cfg(feature = "instrumentation")]`.
-- **`precompile/`** — Build script (`build = "precompile/src/main.rs"`) generates Zobrist hash tables, magic bitboard lookup tables, and opening book at compile time
-- **`common/`** — `Bitboard` (u64 wrapper) and `Square` (u8 newtype) shared between engine and precompiler
+- **`precompile/`**: Build script (`build = "precompile/src/main.rs"`) generates Zobrist hash tables, magic bitboard lookup tables, and opening book at compile time
+- **`common/`**: `Bitboard` (u64 wrapper) and `Square` (u8 newtype) shared between engine and precompiler
 - **`game/`**: Game loop with `InputSource`/`GameRenderer` trait abstractions for I/O modularity. `game/session.rs` runs games and switches modes.
-- **`uci/`** — UCI protocol state machine for GUI integration
-- **`tui/`** — ratatui-based terminal UI, colors customizable via `tui_colors.toml`
-- **`evaluate/`** — Tapered evaluation with material, piece-square tables (separate MG/EG for all piece types), pawn structure (passed/doubled/isolated/backward/connected), piece activity (bishop pair, knight outposts, rook on open files/7th rank), king safety (pawn shield, open file penalty, knight attack units), and piece mobility (knights + bishops via magic bitboards). Uses `LazyLock<Targets>` singleton for standalone eval; during search, shares `MoveGenerator::targets()` to avoid duplicate allocation.
+- **`uci/`**: UCI protocol state machine for GUI integration
+- **`tui/`**: ratatui-based terminal UI, colors customizable via `tui_colors.toml`
+- **`evaluate/`**: Tapered evaluation. Terms: material and piece-square tables (separate MG/EG for all piece types). Pawn structure (passed/doubled/isolated/backward/connected). Piece activity (bishop pair, knight outposts, rook on open files/7th rank). Also king safety (pawn shield, open file penalty, knight attack units) and mobility (knights and bishops, from magic bitboards). Uses `LazyLock<Targets>` singleton for standalone eval; during search, shares `MoveGenerator::targets()` to avoid duplicate allocation.
 - **`cli/`**: clap 4 commands: `play`, `watch`, `pvp`, `best-move`, `uci`, and `dev` (`perft`, `search-bench`, `elo`, `puzzles`). Each command returns `anyhow::Result`, and `main` exits with code 1 on an error. The old command names are hidden aliases.
 - **`tools/`**: the code for the `dev` commands (perft, search benchmark, Stockfish Elo, puzzle suite).
 
 ### Key patterns
+
 - Parallel search at root level only, using Rayon. Conditional cloning (only when parallelizing with 10+ moves).
 - `SmallVec<[ChessMove; 32]>` for move lists to avoid heap allocation in typical positions.
 - `chess_position!` macro for creating board state from ASCII art in tests.
@@ -69,12 +73,15 @@ Three-layer design separating generic search from chess-specific logic:
 ## Performance Testing
 
 Always use release builds for performance measurement. Quick feedback loop:
+
 ```bash
 make test perft
 ```
+
 Use depth 4-5 for iteration; depth 6+ for final validation only. Position counts must match exactly after optimization changes (correctness check).
 
 Puzzle solve rates measure eval quality (not latency):
+
 ```bash
 chess dev puzzles                # all tiers
 chess dev puzzles --tier 1       # tactical only (depth 6, fast)

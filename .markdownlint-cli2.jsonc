@@ -1,0 +1,7 @@
+// Configuration for markdownlint-cli2. `make docs` runs it on the files in the Makefile DOCS list.
+{
+  "config": {
+    // The docs do not wrap prose at a fixed width.
+    "MD013": false
+  }
+}

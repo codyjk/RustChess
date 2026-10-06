@@ -7,6 +7,8 @@ edition = "2024"
 rust-version = "1.88"
 build = "precompile/src/main.rs"
 publish = false
+description = "A classical chess engine with alpha-beta search, a terminal UI, and UCI support"
+repository = "https://github.com/codyjk/RustChess"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

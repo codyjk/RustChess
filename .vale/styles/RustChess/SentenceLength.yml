@@ -1,0 +1,7 @@
+# ASD-STE100: write sentences of 25 words or fewer (20 or fewer for instructions).
+extends: occurrence
+message: "Write sentences of 25 words or fewer."
+level: error
+scope: sentence
+max: 25
+token: "[\\w'-]+"

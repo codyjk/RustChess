@@ -1,4 +1,7 @@
 # `chess`
+
+[![CI](https://github.com/codyjk/RustChess/actions/workflows/ci.yml/badge.svg)](https://github.com/codyjk/RustChess/actions/workflows/ci.yml)
+
 A high-performance chess engine written in Rust, using the classical [alpha-beta pruning](https://en.wikipedia.org/wiki/Alpha–beta_pruning) algorithm for best-move selection. The engine achieves ~264M positions/second in pure search and features UCI protocol support for integration with chess GUIs.
 
 ![Example of player playing against the engine](./chess.gif)
@@ -63,13 +66,12 @@ The old command names (`calculate-best-move`, `count-positions`, `benchmark-alph
 You can start a game from any valid chess position by specifying it in FEN (Forsyth–Edwards Notation) format. For example:
 
 ```console
-$ chess play --fen "rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
+chess play --fen "rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
 ```
 
 This starts a game from the Sicilian Defense position after 1.e4 c5 2.Nf3. The default starting position is used if no FEN is specified.
 
 The `--fen` parameter is available for the `play`, `pvp`, and `watch` commands. Each command will validate the FEN string and ensure it represents a legal chess position before starting the game.
-
 
 ### Calculating the best move from a given position
 
@@ -87,7 +89,7 @@ This evaluates the position using the engine at a default `--depth` of `4`, and 
 The engine supports the Universal Chess Interface (UCI) protocol, allowing it to integrate with external chess GUIs and online platforms:
 
 ```console
-$ chess uci
+chess uci
 ```
 
 This starts UCI mode, where the engine reads UCI commands from `stdin` and responds on `stdout`. You can use this with popular chess GUIs like Arena, cutechess-cli, or for integration with online platforms like lichess.
@@ -134,7 +136,7 @@ Builds with `--features instrumentation` also print the board clone and `MoveGen
 
 This is a pure depth-first search of all possible positions - no pruning is applied.
 
-[Alpha-beta pruning](https://en.wikipedia.org/wiki/Alpha–beta_pruning), which incorporates the engine's scoring heuristic to prune branches of the search tree, is used to search for the "best" move in actual gameplay. The engine reaches **depth 10 in under 1 second** from the starting position thanks to aggressive pruning and search optimizations.
+In real games, the engine uses [alpha-beta pruning](https://en.wikipedia.org/wiki/Alpha–beta_pruning) to find the best move. Alpha-beta pruning uses the evaluation function to skip branches of the search tree. From the starting position, the engine reaches **depth 10 in less than 1 second**.
 
 For gameplay performance on curated positions, use the `dev search-bench` command:
 
@@ -153,7 +155,7 @@ SUMMARY
 ======================================================================
 ```
 
-At depth 10 from the starting position, the engine searches ~690K nodes in 0.57s. These figures vary by hardware. To achieve the best performance, make sure to use the release build, which leverages [compiler optimizations](./Cargo.toml#L28-L33):
+At depth 10 from the starting position, the engine searches ~690K nodes in 0.57s. These figures vary by hardware. For the best performance, use the release build. The `[profile.release]` section of [Cargo.toml](./Cargo.toml) sets its compiler optimizations.
 
 ### Gameplay
 
@@ -168,21 +170,37 @@ At alpha-beta search depth 6, you can observe the engine winning against Stockfi
 ## Implementation details
 
 The engine employs a sophisticated combination of algorithms and optimizations to achieve high performance:
+
 * **[Bitboard representation](common/src/bitboard/bitboard.rs)** with [magic bitboards](src/move_generator/magic_table.rs) for sliding pieces (rooks, bishops, queens) enables O(1) attack generation via precomputed lookup tables. The board state uses 64-bit integers for efficient bitwise operations and newtype-wrapped u8 indices for type-safe square indexing.
 * **[Alpha-beta search](src/alpha_beta_searcher/search.rs)** with iterative deepening, aspiration windows, and quiescence search. Iterative deepening searches at increasing depths (1..target), using transposition table results to improve move ordering at each level. Aspiration windows narrow the search window around the previous depth's score to reduce nodes. Quiescence search extends beyond the nominal depth for tactical moves to avoid the horizon effect.
-* **Aggressive pruning** reduces the search tree dramatically: null move pruning (skip a turn to detect positions too good to need searching), reverse futility pruning (prune entire nodes at shallow depths when the static eval is far above the bound), futility pruning (skip individual quiet moves that cannot reach the bound), and late move reductions with logarithmic scaling (search later moves at reduced depth).
+* **Pruning** makes the search tree much smaller:
+  * Null move pruning: the engine skips a turn to find positions that are too good to search.
+  * Reverse futility pruning: at shallow depths, the engine prunes a node when the static evaluation is far above the bound.
+  * Futility pruning: the engine skips quiet moves that cannot reach the bound.
+  * Late move reductions with logarithmic scaling: the engine searches later moves at a lower depth.
 * **Check extensions** extend search depth by 1 ply when in check, preventing the horizon effect from hiding tactical sequences.
 * **[Transposition tables](src/alpha_beta_searcher/transposition_table.rs)** cache position evaluations by [Zobrist hash](./precompile/src/zobrist/mod.rs), so the search does not evaluate a transposed position again. The table has a fixed size (64MB default) and needs no locks. Each bucket has two slots: one depth-preferred slot and one always-replace slot. Each entry stores the score, depth, bound type (exact, upper, or lower), and the best move for move ordering.
-* **Advanced move ordering** prioritizes moves likely to cause cutoffs: principal variation moves from the transposition table, [killer moves](src/alpha_beta_searcher/killer_moves.rs) stored in thread-local storage (eliminating lock contention), MVV-LVA (Most Valuable Victim - Least Valuable Attacker) for capture ordering, and history heuristic for quiet moves. Interior nodes use incremental selection (pick-best) instead of a full sort, avoiding O(n log n) sorting of moves never searched due to beta cutoffs.
+* **Move ordering** puts the moves that most often cause cutoffs first:
+  * The principal variation move from the transposition table.
+  * [Killer moves](src/alpha_beta_searcher/killer_moves.rs), in thread-local storage, so threads do not wait for locks.
+  * Captures in MVV-LVA order (Most Valuable Victim, Least Valuable Attacker).
+  * Quiet moves by the history heuristic.
+
+  Interior nodes select the next best move only when the search needs it (pick-best). A full sort would also sort the moves that a beta cutoff skips.
 * **Parallel search** with thread-local killer move storage enables lock-free parallelization at the root level. [Move generation](src/move_generator/generator.rs) uses conditional cloning (only when parallelizing) and MoveGenerator sharing to minimize allocations.
-* **[Zobrist hashing](./precompile/src/zobrist/mod.rs)** tables are generated at compile time via the [precompile](./precompile/src/main.rs) build script, enabling incremental position hashing for efficient caching of move generation and transposition table lookups.
-* **[Tapered evaluation](src/evaluate/evaluation.rs)** interpolates between middlegame and endgame scores based on remaining material (phase 0-24). Features: material values, piece-square tables (separate MG/EG for all 6 piece types), pawn structure (passed/doubled/isolated/backward/connected pawns), piece activity (bishop pair, knight outposts, rook on open files and 7th rank), king safety (pawn shield, open file penalties, knight attack units), and piece mobility for knights and bishops via magic bitboard lookups.
-* **Generic trait-based architecture** implements the alpha-beta algorithm as a game-agnostic search using Rust traits, enabling clean separation between search logic and chess-specific implementations for comprehensive testing and maintainability.
+* **[Zobrist hashing](./precompile/src/zobrist/mod.rs)**: the [precompile](./precompile/src/main.rs) build script generates the hash tables at compile time. The engine updates the position hash after each move, so hash lookups are fast.
+* **[Tapered evaluation](src/evaluate/evaluation.rs)** blends middlegame and endgame scores by the remaining material (phase 0-24). It scores these features:
+  * Material values and piece-square tables (separate middlegame and endgame tables for all 6 piece types).
+  * Pawn structure: passed, doubled, isolated, backward, and connected pawns.
+  * Piece activity: bishop pair, knight outposts, and rooks on open files and on the 7th rank.
+  * King safety: pawn shield, open file penalties, and knight attack units.
+  * Mobility of knights and bishops, from magic bitboard lookups.
+* **Generic trait-based architecture**: the alpha-beta algorithm is a game-agnostic search that uses Rust traits. This keeps the search logic separate from the chess code, and lets the tests check the search on a simpler game.
 * **[Simple TUI](src/tui/app.rs)** built with ratatui and crossterm provides real-time game visualization with customizable colors. [UCI protocol support](src/uci/mod.rs) enables integration with external chess GUIs and online platforms like lichess.
 
 ## Codebase structure
 
-```
+```text
 RustChess/
 ├── common/              # Shared code between engine and precompiler
 │   └── src/bitboard/      # Bitboard and Square types

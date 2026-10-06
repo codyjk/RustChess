@@ -74,7 +74,7 @@ pub trait Evaluator<S: GameState>: Clone + Send + Sync {
     }
 
     /// Returns true if null move pruning should be skipped for this position.
-    /// Default returns true (NMP disabled) for safety — games must opt in explicitly.
+    /// Default returns true (NMP disabled) for safety: games must opt in explicitly.
     fn should_skip_null_move(&self, _state: &mut S) -> bool {
         true
     }

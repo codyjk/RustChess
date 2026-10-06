@@ -2233,7 +2233,7 @@ fn test_tt_depth_preferred_replaces_at_same_depth() {
 
     // Store an entry
     tt.store(42, 50, 4, BoundType::Exact, Some(NimMove { take: 1 }));
-    // Overwrite with same depth (should replace — newer info at same depth is better)
+    // Overwrite with same depth (should replace: newer info at same depth is better)
     tt.store(42, 80, 4, BoundType::Exact, Some(NimMove { take: 2 }));
 
     // The newer entry should be stored
@@ -2249,11 +2249,11 @@ fn test_tt_depth_preferred_replaces_at_same_depth() {
 fn test_tt_depth_preferred_overwrite_counter() {
     let tt = TranspositionTable::<NimMove>::default();
 
-    // First store — no overwrite
+    // First store: no overwrite
     tt.store(42, 100, 5, BoundType::Exact, Some(NimMove { take: 2 }));
     assert_eq!(tt.overwrites(), 0, "First store should not be an overwrite");
 
-    // Same-depth store — overwrites
+    // Same-depth store: overwrites
     tt.store(42, 80, 5, BoundType::Exact, Some(NimMove { take: 1 }));
     assert_eq!(
         tt.overwrites(),
@@ -2261,7 +2261,7 @@ fn test_tt_depth_preferred_overwrite_counter() {
         "Same-depth store should increment overwrite"
     );
 
-    // Shallow store — rejected, no overwrite
+    // Shallow store: rejected, no overwrite
     tt.store(42, 60, 3, BoundType::Exact, Some(NimMove { take: 1 }));
     assert_eq!(
         tt.overwrites(),
@@ -2269,7 +2269,7 @@ fn test_tt_depth_preferred_overwrite_counter() {
         "Shallow store should not increment overwrite"
     );
 
-    // Deeper store — overwrites
+    // Deeper store: overwrites
     tt.store(42, 120, 7, BoundType::Exact, Some(NimMove { take: 3 }));
     assert_eq!(
         tt.overwrites(),

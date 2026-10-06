@@ -1,0 +1,11 @@
+{
+  "name": "rustchess-docs-tools",
+  "private": true,
+  "description": "Node tools for `make docs`. package-lock.json pins every dependency.",
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "markdownlint-cli2": "0.23.3"
+  }
+}

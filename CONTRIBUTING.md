@@ -11,10 +11,16 @@ make setup
 ```
 
 This command does these steps:
+
 1. Installs the Rust toolchain that `rust-toolchain.toml` pins, with `rustfmt` and `clippy`. This step needs rustup 1.28 or later.
 2. Installs a pinned nightly toolchain with `rustfmt` only. `make fmt` and `make lint` use it to group and merge imports. `make toolchains` does steps 1 and 2 only.
-3. Installs the cargo tools that the Makefile uses (`samply`, `cargo-nextest`, `cargo-machete`, `cargo-deny`, `typos-cli`, `taplo-cli`). It uses `cargo binstall` if it is available, and `cargo install` if not.
+3. Installs the cargo tools that the Makefile uses (`samply`, `cargo-nextest`, `cargo-machete`, `cargo-deny`, `typos-cli`, `taplo-cli`, `lychee`). It uses `cargo binstall` if it is available, and `cargo install` if not.
 4. Sets `core.hooksPath` to `.githooks`, so that the pre-commit hook runs.
+
+`make docs` also needs these tools, which `make setup` does not install:
+
+- Node.js 22 or later. `make docs` runs `npm ci`, which installs markdownlint-cli2 at the versions in `package-lock.json`.
+- [Vale](https://vale.sh) 3.24 or later, on your `PATH`.
 
 ### Building and Running
 
@@ -57,7 +63,10 @@ make modules
 # This needs network access, because cargo-deny downloads the advisory database.
 make deps
 
-# Run the same checks as CI (lint, modules, deps, test, perft)
+# Lint the Markdown docs: markdownlint, Vale, and local links
+make docs
+
+# Run the same checks as CI (lint, docs, deps, test, perft)
 make ci
 
 # Profile perft at depth 6 with samply
@@ -93,6 +102,7 @@ The engine separates concerns into three layers:
 ### Key Architectural Patterns
 
 **Trait-Based Search**: The alpha-beta algorithm is implemented generically using traits (`MoveGenerator`, `Evaluator`, `MoveOrderer`). Chess-specific implementations live in `chess_search/implementation.rs`. This separation enables:
+
 - Independent testing of search algorithm logic
 - Clean separation between algorithm and domain logic
 - Type-safe abstraction boundaries
@@ -100,6 +110,7 @@ The engine separates concerns into three layers:
 **Bitboard Representation**: Board state uses 64-bit integers (`Bitboard`) for efficient bitwise operations. Individual squares are represented as newtype-wrapped u8 indices (`Square`). This enables CPU-level optimizations for move generation and attack calculations.
 
 **Move Type Hierarchy**: Chess moves are represented as an enum (`ChessMove`) with variants for different move types:
+
 - `StandardChessMove` - Regular piece moves and captures
 - `CastleChessMove` - King and rook castling
 - `EnPassantChessMove` - Special pawn capture
@@ -112,26 +123,30 @@ Each variant implements the `ChessMoveEffect` trait for applying/unapplying move
 **Zobrist Hashing**: Hash tables generated at compile time by `precompile/` build script enable incremental hashing for caching move generation and transposition table lookups.
 
 **Move Ordering**: The `ChessMoveOrderer` prioritizes moves to improve alpha-beta pruning efficiency:
+
 1. PV move from transposition table
 2. Killer moves (from sibling beta cutoffs at the same ply)
 3. Captures (MVV-LVA ordering)
 4. Promotions
 5. Quiet moves (history heuristic, then piece type)
 
-Interior nodes use incremental selection (pick-best) instead of a full sort — the PV and killers are placed at front, then remaining moves are selected on demand via `MoveOrderer::pick_next()`. Root and quiescence nodes use full sort. Better ordering = more pruning = faster search.
+Interior nodes use incremental selection (pick-best), not a full sort. The PV move and the killer moves go first. Then `MoveOrderer::pick_next()` selects each remaining move when the search needs it. Root nodes and quiescence nodes use a full sort. Better ordering gives more pruning, and more pruning gives a faster search.
 
 ### Module Organization
 
 **`common/`** - Shared types between engine and precompiler
+
 - `bitboard/bitboard.rs` - 64-bit integer set operations
 - `bitboard/square.rs` - Newtype-wrapped u8 for board squares
 
 **`precompile/`** - Build-time code generation (runs at compile time)
+
 - `zobrist/` - Generates Zobrist hash tables
 - `magic/` - Computes magic bitboard numbers for sliding piece attacks
 - `book/` - Generates opening book from PGN data
 
 **`src/`** - Main engine implementation
+
 - `prelude.rs` - Common type re-exports (`Board`, `Color`, `Piece`, `ChessMove`, `Bitboard`, `Square`)
 - `alpha_beta_searcher/` - Generic search algorithm with traits
   - `search.rs` - Core alpha-beta with iterative deepening, aspiration windows, quiescence, NMP, RFP, futility pruning, LMR, check extensions
@@ -200,6 +215,7 @@ Interior nodes use incremental selection (pick-best) instead of a full sort — 
 ### Important Implementation Details
 
 **`chess_position!` Macro**: Instantiates board state from ASCII art. Used extensively in tests:
+
 ```rust
 let board = chess_position! {
     rnbqkbnr
@@ -216,6 +232,7 @@ let board = chess_position! {
 **Build Script**: `Cargo.toml` specifies `build = "precompile/src/main.rs"`. This runs the precompiler before compilation to generate Zobrist tables and magic numbers.
 
 **Release Profile Optimizations**: Critical for performance testing (see `Cargo.toml`):
+
 - `lto = true` - Link-time optimization
 - `codegen-units = 1` - Single codegen unit for better optimization
 - `opt-level = 3` - Maximum optimization
@@ -241,6 +258,7 @@ All imports follow this ordering standard. `make fmt` applies it, and `make lint
 Put a blank line between groups. Each `use` statement imports from one module. rustfmt sorts the statements in each group.
 
 Example:
+
 ```rust
 use std::io;
 use std::str::FromStr;
@@ -256,6 +274,7 @@ use crate::chess_move::ChessMove;
 ### Pre-Commit Hook
 
 The hook is `.githooks/pre-commit`. `make setup` installs it. It runs `make lint` before each commit:
+
 - Nightly `cargo fmt --all -- --check` - Verify Rust formatting and import order in all packages
 - `taplo fmt --check` - Verify TOML formatting (configured in `.taplo.toml`)
 - `cargo clippy --workspace ... -D warnings` - Enforce zero warnings in all packages, including tests, with default features and with all features. `[workspace.lints]` in the root `Cargo.toml` sets the extra lints.
@@ -268,14 +287,15 @@ The hook checks the working tree, not only the staged changes.
 
 ### Continuous Integration
 
-GitHub Actions runs `.github/workflows/ci.yml` on each push to `main` and on each pull request. It runs `make lint`, `make deps`, `make test`, and `make perft` with the pinned toolchain.
+GitHub Actions runs `.github/workflows/ci.yml` on each push to `main` and on each pull request. It runs `make lint`, `make docs`, `make deps`, `make test`, and `make perft` with the pinned toolchain.
 
 ### Code Quality Enforcement
 
 - **`rustfmt.toml`** - Configuration file documenting the import style standard and other formatting rules.
 - **`rust-toolchain.toml`** - Pins the Rust version, so that `rustfmt` and `clippy` give the same results on every machine.
 - **Pre-commit hook** (`.githooks/pre-commit`) - Runs `make lint` before each commit.
-- **CI** (`.github/workflows/ci.yml`) - Runs lint, dependency checks, tests, and perft on each push to `main` and on each pull request.
+- **CI** (`.github/workflows/ci.yml`) - Runs lint, docs checks, dependency checks, tests, and perft on each push to `main` and on each pull request. `.github/workflows/links.yml` checks all links once a week.
+- **`.markdownlint-cli2.jsonc`, `.vale.ini`, `.vale/styles/`** - Docs linters. Vale fails on em dashes and on sentences longer than 25 words (ASD-STE100). `make emdash` (part of `make lint`) fails on an em dash in any tracked file.
 - **`deny.toml`** - cargo-deny configuration. Each ignored advisory has a reason. Remove the entry when the reason is gone.
 
 ## Profiling and Optimization
@@ -287,6 +307,7 @@ This section provides a systematic approach to profiling and optimizing codepath
 #### CPU Profiling (Text-Based)
 
 **macOS:**
+
 ```bash
 chess dev perft --depth 6 2>&1 &
 CHESS_PID=$!
@@ -297,6 +318,7 @@ tail -n 100 /tmp/profile.txt  # See "Sort by top of stack" summary
 ```
 
 **Linux:**
+
 ```bash
 chess dev perft --depth 6 2>&1 &
 CHESS_PID=$!
@@ -310,6 +332,7 @@ Analyze the "Sort by top of stack" section to identify hot functions.
 #### Memory Profiler (Built-In)
 
 The engine includes instrumentation for tracking allocations:
+
 - Tracks board clones and MoveGenerator allocations in builds with `--features instrumentation`
 - Shows the counts after the `dev perft` command in those builds
 - Add custom counters using `MemoryProfiler::record_*()` methods in `src/diagnostics/memory_profiler.rs`
@@ -317,6 +340,7 @@ The engine includes instrumentation for tracking allocations:
 #### Visual Profiling
 
 **samply:**
+
 ```bash
 make profile
 ```
@@ -332,11 +356,13 @@ The image below is an older flamegraph capture of the `pvp_benchmark` benchmark:
 The engine includes debug-level logging for monitoring lock contention in critical sections. These messages are useful for identifying synchronization bottlenecks:
 
 **Enable debug logging:**
+
 ```bash
 RUST_LOG=debug chess play --depth 4
 ```
 
 **Key debug messages:**
+
 - `Slow killer get lock` - Indicates when acquiring the killer moves lock takes >100µs
 - `Slow killer store lock` - Indicates when acquiring the killer moves lock for storage takes >100µs
 
@@ -349,22 +375,26 @@ These messages help identify when thread contention on the `killer_moves` mutex 
 The engine includes compile-time instrumentation to measure function-level latency. This shows exactly where time is spent across all hot codepaths.
 
 **Build with instrumentation:**
+
 ```bash
 cargo build --release --features instrumentation
 ```
 
 **Run benchmark:**
+
 ```bash
 ./target/release/chess dev search-bench --depth 4
 ```
 
 **Output shows:**
+
 - Function call counts (e.g., `generate_moves`: 8.3M calls)
 - Total time per function (e.g., `quiescence_search`: 4,868s)
 - Average time per call (e.g., `apply`: 1.22µs average)
 
 **Example output:**
-```
+
+```text
 Function                                        Calls   Total (ms)     Avg (µs)
 --------------------------------------------------------------------------------
 quiescence_search                              536220   4867809.61      9078.01
@@ -382,6 +412,7 @@ apply                                       321011382    392248.92         1.22
 #### 1. Establish Baseline
 
 Measure performance before making changes:
+
 ```bash
 chess dev perft --depth 5 | tail -n 1
 ```
@@ -393,6 +424,7 @@ Record key metrics: positions/second, duration, memory profiler stats.
 #### 2. Profile to Identify Bottlenecks
 
 Use CPU profiling to find:
+
 - Thread synchronization overhead (e.g., `__psynch_cvwait` on macOS)
 - Excessive allocations (board clones, object creations)
 - Algorithmic bottlenecks (not just hot functions)
@@ -400,6 +432,7 @@ Use CPU profiling to find:
 #### 3. Focus on Algorithmic Improvements
 
 Prioritize optimizations that:
+
 - **Reduce operation counts**: Eliminate redundant allocations, avoid unnecessary cloning
 - **Improve parallelization strategy**: Multi-depth parallelization, conditional cloning
 - **Share resources**: Pass references instead of creating new instances
@@ -407,6 +440,7 @@ Prioritize optimizations that:
 #### 4. Measure After Each Change
 
 **Critical:** Always verify correctness before measuring performance:
+
 ```bash
 cargo test  # Must pass before measuring
 chess dev perft --depth 5 | tail -n 1
@@ -415,6 +449,7 @@ chess dev perft --depth 5 | tail -n 1
 Compare results to baseline and verify position counts match exactly.
 
 **Maintain quick feedback cycles**: After each optimization, run tests and a quick performance check. This allows you to:
+
 - Catch regressions immediately
 - Validate that optimizations actually improve performance
 - Iterate rapidly without waiting for long-running benchmarks
@@ -435,4 +470,3 @@ Only run comprehensive profiling (depth 6+, full CPU profiling) after you've val
 - Always test performance changes with release builds (`cargo build --release`)
 - Use benchmarks (`cargo bench`) to measure impact of optimizations
 - The `pvp_benchmark` simulates engine-vs-engine gameplay for realistic profiling
-
