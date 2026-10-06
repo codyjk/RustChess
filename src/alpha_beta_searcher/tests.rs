@@ -2489,3 +2489,33 @@ fn test_soft_limit_stops_between_depths() {
         "Soft limit should cause fewer nodes ({limited_nodes} vs {unlimited_nodes})"
     );
 }
+
+/// Two threads store and probe the same bucket at the same time.
+///
+/// The parallel root search shares one table between threads. In a normal run, this test only
+/// checks that nothing crashes and that the last entry is one of the stored values. Under Miri
+/// (`make miri`), it checks the shared access for data races. It fails under Miri now: see the
+/// known issue on `TranspositionTable`.
+#[test]
+fn test_tt_concurrent_store_and_probe() {
+    let tt = TranspositionTable::<NimMove>::new(1);
+    std::thread::scope(|scope| {
+        for thread in 0..2u8 {
+            let tt = &tt;
+            scope.spawn(move || {
+                for i in 0..50u8 {
+                    let best_move = Some(NimMove {
+                        take: thread * 50 + i,
+                    });
+                    tt.store(42, i16::from(i), i % 8, BoundType::Exact, best_move);
+                    let _ = tt.probe_with_move(42, 0, i16::MIN, i16::MAX);
+                }
+            });
+        }
+    });
+    let (score, best_move) = tt.probe_with_move(42, 0, i16::MIN, i16::MAX);
+    let score = score.expect("the table should hold an entry");
+    let best_move = best_move.expect("the entry should hold a move");
+    assert!((0..50).contains(&score));
+    assert!(best_move.take < 100);
+}

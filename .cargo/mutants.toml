@@ -1,0 +1,17 @@
+# cargo-mutants configuration. `make mutants` runs it.
+
+# Skip code that tests cannot reach without a terminal or Stockfish, and constant tables.
+exclude_globs = [
+    "src/main.rs",
+    "src/instrumentation.rs",
+    "src/cli/**",
+    "src/tui/**",
+    "src/tools/**",
+    "src/game/loop.rs",
+    "src/game/renderer.rs",
+    "src/game/session.rs",
+    "src/game/input_source.rs",
+    "src/diagnostics/**",
+    "src/evaluate/evaluation_tables.rs",
+    "precompile/**",
+]

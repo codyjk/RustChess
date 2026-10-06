@@ -1,11 +1,14 @@
-.PHONY: help setup toolchains install build dev test nextest perft deps docs links modules typos emdash rustdoc bench fmt fmt-check clippy clean clean-cache watch play search-bench profile lint pre-commit ci info
+.PHONY: help setup toolchains test-toolchains coverage mutants miri install build dev test \
+	nextest perft deps docs links modules typos emdash rustdoc bench fmt fmt-check clippy clean \
+	clean-cache watch play search-bench profile lint pre-commit ci info
 
 # Build for the CPU of this machine. CI sets NATIVE_FLAGS to empty, because a cached
 # native binary can fail on a runner with a different CPU.
 NATIVE_FLAGS := RUSTFLAGS="-C target-cpu=native"
 
 # Cargo tools that `make setup` installs.
-CARGO_TOOLS := samply cargo-nextest cargo-machete cargo-deny typos-cli@1.50.3 taplo-cli@0.10.0 lychee@0.24.2
+CARGO_TOOLS := samply cargo-nextest cargo-machete cargo-deny typos-cli@1.50.3 taplo-cli@0.10.0 \
+	lychee@0.24.2 cargo-llvm-cov cargo-mutants
 
 # Pinned nightly toolchain. rustfmt needs it to group and merge imports.
 NIGHTLY := nightly-2026-10-01
@@ -21,7 +24,7 @@ PERFT_DEPTH_5 := 129421093
 
 .DEFAULT_GOAL := install
 
-setup: toolchains ## Install the pinned toolchains, the cargo tools, and the git hook
+setup: toolchains test-toolchains ## Install the toolchains, the cargo tools, and the git hook
 	@if command -v cargo-binstall >/dev/null 2>&1; then \
 		cargo binstall --no-confirm --locked --disable-strategies quick-install $(CARGO_TOOLS); \
 	else \
@@ -32,6 +35,10 @@ setup: toolchains ## Install the pinned toolchains, the cargo tools, and the git
 toolchains: ## Install the stable toolchain from rust-toolchain.toml and the pinned nightly
 	rustup toolchain install
 	rustup toolchain install $(NIGHTLY) --profile minimal --component rustfmt
+
+test-toolchains: toolchains ## Install the toolchain parts for coverage (llvm-tools) and Miri
+	rustup component add llvm-tools-preview
+	rustup component add miri rust-src --toolchain $(NIGHTLY)
 
 install: ## Build with native CPU optimizations and install to ~/.cargo/bin
 	$(NATIVE_FLAGS) cargo install --path . --locked
@@ -63,6 +70,22 @@ rustdoc: ## Build the API docs and fail on rustdoc warnings
 	@# warns that both write the same index.html. The second command writes the library docs.
 	cargo rustdoc --bin chess --all-features -- -D warnings --document-private-items
 	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items --all-features
+
+coverage: ## Measure test coverage. Writes an HTML report to target/llvm-cov/html
+	cargo llvm-cov --workspace --html
+	@cargo llvm-cov report --summary-only | sed -n '1p;$$p'
+
+mutants: ## Mutation tests on tracked changes since main, or on one file with FILE=path (slow)
+	@if [ -n "$(FILE)" ]; then \
+		cargo mutants --workspace --file $(FILE); \
+	else \
+		mkdir -p target && git diff $$(git merge-base main HEAD) > target/mutants.diff \
+			&& cargo mutants --workspace --in-diff target/mutants.diff; \
+	fi
+
+miri: ## Run the concurrent transposition table test under Miri. It fails now (known data race)
+	cargo +$(NIGHTLY) miri test --lib -- \
+		alpha_beta_searcher::tests::test_tt_concurrent_store_and_probe --exact
 
 docs: ## Lint the Markdown docs: structure, prose (Vale), and local links (needs Node.js 22 and Vale)
 	@# package-lock.json pins markdownlint-cli2 and all of its dependencies.

@@ -54,12 +54,16 @@ const DEFAULT_TT_SIZE_MB: usize = 64;
 
 /// Fixed-size transposition table with bounded memory and O(1) access.
 ///
-/// Uses `UnsafeCell` for lock-free concurrent access. Benign data races are
-/// acceptable (may read a partially-written entry), which is the standard
-/// approach in chess engines. The hash verification key catches most corruption.
+/// Uses `UnsafeCell` for lock-free concurrent access, as many chess engines do. The verification
+/// key rejects entries from other positions in the same bucket. It cannot detect an entry that a
+/// concurrent write tore, because the key and the payload are written together.
+///
+/// Known issue: in Rust, these unsynchronized reads and writes are a data race, which is
+/// undefined behavior. A torn `best_move` can hold an invalid enum value. If `M` owns heap memory,
+/// two concurrent stores can free it twice. `make miri` shows the race with
+/// `test_tt_concurrent_store_and_probe`. A fix needs atomic or locked entries, and benchmarks.
 pub struct TranspositionTable<M: Clone + Send + Sync> {
-    // UnsafeCell allows concurrent mutable access without locks.
-    // Safety: benign races are acceptable -- the verification key catches corruption.
+    // UnsafeCell allows concurrent mutable access without locks. See the known issue above.
     table: Vec<std::cell::UnsafeCell<TTBucket<M>>>,
     capacity: usize,
     hits: AtomicUsize,
@@ -68,9 +72,8 @@ pub struct TranspositionTable<M: Clone + Send + Sync> {
     overwrites: AtomicUsize,
 }
 
-// Safety: concurrent access produces benign races (stale reads, partial writes)
-// that are detected by the key verification check. This is the standard approach
-// for transposition tables in chess engines.
+// Safety: this is not sound. Concurrent access is a data race (see the known issue on the
+// type).
 unsafe impl<M: Clone + Send + Sync> Sync for TranspositionTable<M> {}
 
 impl<M: Clone + Send + Sync> Default for TranspositionTable<M> {
@@ -132,7 +135,7 @@ impl<M: Clone + Send + Sync> TranspositionTable<M> {
             best_move,
         };
 
-        // Safety: benign races are acceptable -- verified by key check on read.
+        // Not sound: a concurrent store or probe is a data race (see the known issue on the type).
         let bucket = unsafe { &mut *self.table[idx].get() };
 
         // Depth-preferred slot: only replace if new entry has >= depth
@@ -160,7 +163,7 @@ impl<M: Clone + Send + Sync> TranspositionTable<M> {
         let idx = self.index(hash);
         let key = Self::verification_key(hash);
 
-        // Safety: benign races -- verified by key check.
+        // Not sound: a concurrent store is a data race (see the known issue on the type).
         let bucket = unsafe { &*self.table[idx].get() };
 
         // Check depth-preferred slot first (more likely to be useful)
@@ -212,11 +215,9 @@ impl<M: Clone + Send + Sync> TranspositionTable<M> {
         (None, best_move)
     }
 
-    pub fn clear(&self) {
-        for cell in &self.table {
-            // Safety: called between searches, no concurrent access expected.
-            let bucket = unsafe { &mut *cell.get() };
-            *bucket = TTBucket::default();
+    pub fn clear(&mut self) {
+        for cell in &mut self.table {
+            *cell.get_mut() = TTBucket::default();
         }
         self.hits.store(0, Ordering::Relaxed);
         self.depth_rejected.store(0, Ordering::Relaxed);

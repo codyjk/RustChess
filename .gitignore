@@ -4,3 +4,5 @@
 *.cast
 *.log
 /node_modules
+# cargo-mutants output
+/mutants.out*

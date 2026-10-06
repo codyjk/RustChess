@@ -13,9 +13,10 @@ make setup
 This command does these steps:
 
 1. Installs the Rust toolchain that `rust-toolchain.toml` pins, with `rustfmt` and `clippy`. This step needs rustup 1.28 or later.
-2. Installs a pinned nightly toolchain with `rustfmt` only. `make fmt` and `make lint` use it to group and merge imports. `make toolchains` does steps 1 and 2 only.
-3. Installs the cargo tools that the Makefile uses (`samply`, `cargo-nextest`, `cargo-machete`, `cargo-deny`, `typos-cli`, `taplo-cli`, `lychee`). It uses `cargo binstall` if it is available, and `cargo install` if not.
-4. Sets `core.hooksPath` to `.githooks`, so that the pre-commit hook runs.
+2. Installs a pinned nightly toolchain with `rustfmt`. `make fmt` and `make lint` use it to group and merge imports. `make toolchains` does steps 1 and 2 only.
+3. Adds `llvm-tools-preview` to the stable toolchain (for `make coverage`), and `miri` and `rust-src` to the nightly toolchain (for `make miri`). `make test-toolchains` does this step only.
+4. Installs the cargo tools that the Makefile uses (`samply`, `cargo-nextest`, `cargo-machete`, `cargo-deny`, `typos-cli`, `taplo-cli`, `lychee`, `cargo-llvm-cov`, `cargo-mutants`). It uses `cargo binstall` if it is available, and `cargo install` if not.
+5. Sets `core.hooksPath` to `.githooks`, so that the pre-commit hook runs.
 
 `make docs` also needs these tools, which `make setup` does not install:
 
@@ -68,6 +69,19 @@ make deps
 
 # Lint the Markdown docs: markdownlint, Vale, and local links
 make docs
+
+# Test coverage (HTML report in target/llvm-cov/html)
+make coverage
+
+# Mutation tests: tracked changes since main, or one file (slow).
+# Add new files to git (git add -N) first, so that the diff includes them.
+make mutants
+make mutants FILE=src/move_generator/rules.rs
+
+# Concurrent transposition table test under Miri (the first run builds the Miri
+# sysroot). This fails now: the
+# lock-free table has a data race, which is undefined behavior in Rust.
+make miri
 
 # Run the same checks as CI (lint, rustdoc, docs, deps, test, perft)
 make ci

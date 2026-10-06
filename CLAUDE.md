@@ -22,6 +22,9 @@ make deps             # cargo machete (unused deps) + cargo deny (advisories, ba
 make pre-commit       # lint + test
 make ci               # lint + rustdoc + docs + deps + test + perft (the same checks as GitHub Actions)
 make profile          # samply CPU profile of perft depth 6
+make coverage         # cargo-llvm-cov HTML report in target/llvm-cov/html
+make mutants          # cargo-mutants on the diff from main (FILE=path for one file; slow)
+make miri             # concurrent transposition table test under Miri; fails now (known data race)
 ```
 
 The toolchain is pinned in `rust-toolchain.toml`. CI runs `.github/workflows/ci.yml`.

@@ -176,6 +176,58 @@ mod tests {
     }
 
     #[test]
+    fn test_player_is_in_checkmate_needs_check_and_no_moves() {
+        let move_generator = MoveGenerator::default();
+
+        // Stalemate: Black has no legal moves, but Black is not in check.
+        let mut stalemate = chess_position! {
+            k.......
+            ........
+            .Q......
+            ........
+            ........
+            ........
+            ........
+            ....K...
+        };
+        stalemate.lose_castle_rights(CastleRights::all());
+        assert!(!player_is_in_check(
+            &stalemate,
+            &move_generator,
+            Color::Black
+        ));
+        assert!(
+            move_generator
+                .generate_moves(&mut stalemate, Color::Black)
+                .is_empty()
+        );
+        assert!(!player_is_in_checkmate(
+            &mut stalemate,
+            &move_generator,
+            Color::Black
+        ));
+
+        // Check with an escape: the White rook gives check, but the Black king can move.
+        let mut check = chess_position! {
+            ....k...
+            ........
+            ........
+            ........
+            ........
+            ........
+            ........
+            K...R...
+        };
+        check.lose_castle_rights(CastleRights::all());
+        assert!(player_is_in_check(&check, &move_generator, Color::Black));
+        assert!(!player_is_in_checkmate(
+            &mut check,
+            &move_generator,
+            Color::Black
+        ));
+    }
+
+    #[test]
     fn test_game_ending_none_at_starting_position() {
         let mut board = Board::default();
         let ending = game_ending(&mut board, &MoveGenerator::default(), Color::White, &[]);
