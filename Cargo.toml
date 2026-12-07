@@ -60,7 +60,7 @@ rayon = "=1.10.0"
 # rayon 1.10.0 accepts any rayon-core 1.x from 1.12.1. This pin stops cargo from
 # selecting a newer rayon-core. It was added with the rayon pin in commit 586cf23, which
 # gives no reason. No code imports rayon-core directly.
-rayon-core = "=1.12.1"
+rayon-core = "=1.13.0"
 ratatui = "0.28"
 crossterm = "0.28"
 thread_local = "1.1"
