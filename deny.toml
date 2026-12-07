@@ -7,10 +7,7 @@ all-features = true
 # Fail on vulnerabilities, unmaintained crates, and unsound crates.
 # Each ignored advisory has a reason. Remove the entry when the reason is gone.
 yanked = "deny"
-ignore = [
-    # paste is unmaintained. ratatui 0.28 and 0.29 use it. A ratatui upgrade is a separate change.
-    { id = "RUSTSEC-2024-0436", reason = "paste: comes from ratatui 0.28, no fix in that version" },
-]
+ignore = []
 
 [licenses]
 allow = [
@@ -20,6 +17,8 @@ allow = [
     "BSL-1.0",
     "MIT",
     "Unicode-DFS-2016",
+    # foldhash (through ratatui 0.30) uses Zlib, a permissive license.
+    "Zlib",
 ]
 
 [licenses.private]
