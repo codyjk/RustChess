@@ -102,7 +102,7 @@ opt-level = 3
 incremental = false
 
 [dev-dependencies]
-criterion = "0.5"
+criterion = "0.8"
 
 [[bin]]
 name = "chess"
