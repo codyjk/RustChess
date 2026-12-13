@@ -317,6 +317,26 @@ GitHub Actions runs `.github/workflows/ci.yml` on each push to `main` and on eac
 - **`.markdownlint-cli2.jsonc`, `.vale.ini`, `.vale/styles/`** - Docs linters. Vale fails on em dashes and on sentences longer than 25 words (ASD-STE100). `make emdash` (part of `make lint`) fails on an em dash in any tracked file.
 - **`deny.toml`** - cargo-deny configuration. Each ignored advisory has a reason. Remove the entry when the reason is gone.
 
+## Measuring Playing Strength
+
+A change to the search or the evaluation can make the engine stronger or weaker. Tests and puzzles cannot show this reliably. A match between two builds can. The tools are in `tune/`.
+
+### Bench Signature
+
+`chess dev bench` searches 12 fixed positions to depth 10, with 1 thread and an empty transposition table for each position. It prints the total node count. The count is the same on each run and on each build, because the build script seeds its random number generator. If a change keeps the count, the engine plays the same moves, and the change needs no match. Put the count in the commit message, for example `Bench: 9307271`.
+
+### SPRT Matches
+
+1. Run `make tune-setup` one time. It builds [fastchess](https://github.com/Disservin/fastchess) and downloads the `8moves_v3` opening book into git-ignored folders below `tune/`.
+2. Commit the change, on a branch or on `main`.
+3. Run `make sprt CAND=<branch>`. The script builds `main` and the candidate, and plays them against each other at `8+0.08`.
+4. Wait for the result. The match uses a sequential probability ratio test (SPRT). It stops when the test accepts H1 (the candidate is at least 10 Elo stronger) or H0 (it is not stronger).
+5. Commit the new line in `tune/ledger.tsv`.
+
+Each opening is played twice, with the colors reversed. The engines use 1 thread, a 16 MB hash table, and no opening book. Games, events, and output go to `tune/runs/<id>/`. Set `TC`, `ELO0`, `ELO1`, `GAMES`, or `CONCURRENCY` in the environment to change the match. For example, `make sprt CAND=my-branch ELO0=-5 ELO1=0` tests that a simplification does not lose strength.
+
+Merge a change only when the SPRT accepts H1 and the ledger shows 0 abnormal endings. Abnormal endings are time losses, illegal moves, and crashes. Do not start builds during a match, because the CPU load changes the engine timing.
+
 ## Profiling and Optimization
 
 This section provides a systematic approach to profiling and optimizing codepaths in the chess engine. Use this as a template when optimizing any component.

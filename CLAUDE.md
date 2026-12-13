@@ -25,6 +25,8 @@ make profile          # samply CPU profile of perft depth 6
 make coverage         # cargo-llvm-cov HTML report in target/llvm-cov/html
 make mutants          # cargo-mutants on the diff from main (FILE=path for one file; slow)
 make miri             # concurrent transposition table test under Miri; fails now (known data race)
+make tune-setup       # One-time: build fastchess and download the opening book (git-ignored tune/ folders)
+make sprt             # SPRT match of CAND (default HEAD) against BASE (default main) with fastchess
 ```
 
 The toolchain is pinned in `rust-toolchain.toml`. CI runs `.github/workflows/ci.yml`.
@@ -86,6 +88,8 @@ make test perft
 Use depth 4-5 for iteration; depth 6+ for final validation only. Position counts must match exactly after optimization changes (correctness check).
 
 `chess dev bench` prints a node count signature (fixed positions, depth 10, 1 thread, empty TT for each position). A change that keeps the node count does not change how the engine plays. Put `Bench: <nodes>` in the commit message of each change to the search or the evaluation.
+
+Elo changes need a match. `make sprt CAND=<rev>` plays the revision against `main` at `8+0.08` with 1 thread and no book, and stops when the SPRT accepts H1 (+10 Elo or more) or H0. `tune/sprt.sh` lists the settings (`TC`, `ELO0`, `ELO1`, `GAMES`, `CONCURRENCY`). Each match adds a line to `tune/ledger.tsv`; commit that file. Merge an Elo change only when the SPRT accepts H1, and with 0 abnormal endings (time losses, illegal moves, crashes). Do not start cargo builds during a match, because the CPU load changes the engine timing.
 
 Puzzle solve rates measure eval quality (not latency):
 

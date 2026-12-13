@@ -1,6 +1,6 @@
 .PHONY: help setup toolchains test-toolchains coverage mutants miri install build dev test \
 	nextest perft deps docs links modules typos emdash rustdoc bench fmt fmt-check clippy clean \
-	clean-cache watch play search-bench profile lint pre-commit ci info
+	clean-cache watch play search-bench profile lint pre-commit ci info tune-setup sprt
 
 # Build for the CPU of this machine. CI sets NATIVE_FLAGS to empty, because a cached
 # native binary can fail on a runner with a different CPU.
@@ -149,6 +149,17 @@ search-bench: install ## Run the alpha-beta search benchmark
 
 profile: build ## Profile perft at depth 6 with samply (opens the Firefox Profiler)
 	samply record ./target/release/chess dev perft --depth 6
+
+tune-setup: ## Install fastchess and the opening book for Elo tests (in git-ignored tune/ folders)
+	tune/setup.sh
+
+# The revisions for `make sprt`. Settings such as TC and GAMES go to tune/sprt.sh in the
+# environment, for example `make sprt CAND=my-branch TC=10+0.1`.
+BASE ?= main
+CAND ?= HEAD
+
+sprt: ## SPRT match of CAND (default HEAD) against BASE (default main); adds a line to tune/ledger.tsv
+	tune/sprt.sh $(BASE) $(CAND)
 
 pre-commit: lint test ## Run pre-commit checks
 
