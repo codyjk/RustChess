@@ -157,6 +157,7 @@ struct SearchStats {
     fp_cutoffs: AtomicUsize,
     check_extensions: AtomicUsize,
     last_score: Option<i16>,
+    last_depth: Option<u8>,
     last_duration: Option<Duration>,
 }
 
@@ -177,6 +178,7 @@ impl SearchStats {
             fp_cutoffs: AtomicUsize::new(0),
             check_extensions: AtomicUsize::new(0),
             last_score: None,
+            last_depth: None,
             last_duration: None,
         }
     }
@@ -239,6 +241,7 @@ impl SearchStats {
 
     fn reset(&mut self) {
         self.last_score = None;
+        self.last_depth = None;
         self.last_duration = None;
         self.position_count.store(0, Ordering::Relaxed);
         self.quiescence_nodes.store(0, Ordering::Relaxed);
@@ -255,8 +258,9 @@ impl SearchStats {
         self.check_extensions.store(0, Ordering::Relaxed);
     }
 
-    fn record_result(&mut self, score: i16, duration: Duration) {
+    fn record_result(&mut self, score: i16, depth: u8, duration: Duration) {
         self.last_score = Some(score);
+        self.last_depth = Some(depth);
         self.last_duration = Some(duration);
     }
 
@@ -420,6 +424,12 @@ impl<M: Clone + Send + Sync + 'static> SearchContext<M> {
 
     pub fn last_score(&self) -> Option<i16> {
         self.stats.last_score
+    }
+
+    /// The deepest iteration that the last search completed. A timed search can stop before it
+    /// reaches the configured depth.
+    pub fn last_completed_depth(&self) -> Option<u8> {
+        self.stats.last_depth
     }
 
     pub fn last_search_duration(&self) -> Option<Duration> {
@@ -709,6 +719,9 @@ where
 
     const ASPIRATION_WINDOW: i16 = 50;
 
+    // The deepest iteration that completed. A timed search can stop before `target_depth`.
+    let mut completed_depth = 0;
+
     for depth in 1..=target_depth {
         // Check stop flag at the top of each depth iteration
         if context.should_stop() {
@@ -731,6 +744,7 @@ where
             debug!("Using transposition table hit at depth {depth}");
             best_move = Some(mv.clone());
             best_score = score;
+            completed_depth = depth;
             // Continue to next depth to ensure we search to target_depth
             continue;
         }
@@ -857,21 +871,27 @@ where
         if let Some(mv) = move_found {
             best_move = Some(mv);
             best_score = score;
+            completed_depth = depth;
         }
     }
 
     let best_move = best_move.ok_or(SearchError::NoAvailableMoves)?;
 
+    // Store the result at the completed depth. The transposition table stays between searches,
+    // so an entry at `target_depth` (100 in a timed search) would claim a depth that the search
+    // did not reach, and later searches would trust its score at every depth.
     context.increment_tt_stores();
     context.transposition_table.store(
         hash,
         best_score,
-        target_depth,
+        completed_depth,
         BoundType::Exact,
         Some(best_move.clone()),
     );
 
-    context.stats.record_result(best_score, start.elapsed());
+    context
+        .stats
+        .record_result(best_score, completed_depth, start.elapsed());
 
     Ok(best_move)
 }

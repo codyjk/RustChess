@@ -6,3 +6,10 @@
 /node_modules
 # cargo-mutants output
 /mutants.out*
+# Elo testing (tune/sprt.sh): tools, books, engine builds, and match output
+/tune/tools/
+/tune/books/
+/tune/bin/
+/tune/target/
+/tune/worktrees/
+/tune/runs/

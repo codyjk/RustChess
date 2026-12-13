@@ -11,6 +11,7 @@ use super::command_parser::UciCommand;
 use super::response_formatter::UciResponseFormatter;
 use crate::alpha_beta_searcher::DEFAULT_TT_SIZE_MB;
 use crate::board::Board;
+use crate::board::color::Color;
 use crate::board::piece::Piece;
 use crate::game::engine::{Engine, EngineConfig};
 
@@ -69,6 +70,16 @@ fn parse_spin(
             range.start(),
             range.end()
         ))
+    }
+}
+
+/// Converts a score that is positive when White is better to the UCI form, which is positive
+/// when the side to move is better.
+fn side_to_move_score(white_score: i16, turn: Color) -> i16 {
+    if turn.maximize_score() {
+        white_score
+    } else {
+        white_score.saturating_neg()
     }
 }
 
@@ -155,12 +166,8 @@ impl UciProtocol {
                     // Calculate time budget from clock
                     let turn = self.engine.board().turn();
                     let (time_for_side, increment) = match turn {
-                        crate::board::color::Color::White => {
-                            (wtime.unwrap_or(0), winc.unwrap_or(0))
-                        }
-                        crate::board::color::Color::Black => {
-                            (btime.unwrap_or(0), binc.unwrap_or(0))
-                        }
+                        Color::White => (wtime.unwrap_or(0), winc.unwrap_or(0)),
+                        Color::Black => (btime.unwrap_or(0), binc.unwrap_or(0)),
                     };
                     if time_for_side > 0 {
                         Some(allocate_time(time_for_side, increment))
@@ -176,6 +183,7 @@ impl UciProtocol {
                 const DEFAULT_DEPTH: u8 = 4;
                 self.engine.set_search_depth(depth.unwrap_or(DEFAULT_DEPTH));
 
+                let nodes_before = self.engine.get_search_stats().positions_searched;
                 let result = if let Some(budget_ms) = time_budget_ms {
                     let budget = std::time::Duration::from_millis(budget_ms);
                     self.engine.get_best_move_with_time_limit(budget)
@@ -188,7 +196,9 @@ impl UciProtocol {
                 match result {
                     Ok(best_move) => {
                         let uci_move = best_move.to_uci();
-                        Some(UciResponseFormatter::format_bestmove_response(&uci_move))
+                        let bestmove = UciResponseFormatter::format_bestmove_response(&uci_move);
+                        let info = self.search_info(nodes_before, &uci_move);
+                        Some(format!("{info}\n{bestmove}"))
                     }
                     Err(e) => Some(UciResponseFormatter::format_error(&format!("{e:?}"))),
                 }
@@ -241,6 +251,31 @@ impl UciProtocol {
         }
 
         Ok(())
+    }
+
+    /// Returns the `info` lines of the last search. `nodes_before` is the node count before the
+    /// search. If the node count did not change, the move came from the book. A book move gets
+    /// an `info` line at depth 0 with the static evaluation as its score, because match runners
+    /// such as fastchess expect an `info` line with a score before each `bestmove`.
+    fn search_info(&mut self, nodes_before: usize, best_move: &str) -> String {
+        let stats = self.engine.get_search_stats();
+        let nodes = stats.positions_searched.saturating_sub(nodes_before);
+        let turn = self.engine.board().turn();
+        if nodes == 0 {
+            let static_score = self.engine.get_score(turn);
+            let score_cp = Some(side_to_move_score(static_score, turn));
+            let note = UciResponseFormatter::format_info_string("book move");
+            let info = UciResponseFormatter::format_info(0, 0, 0, score_cp, Some(best_move));
+            return format!("{note}\n{info}");
+        }
+        let depth = stats.completed_depth.unwrap_or(0);
+        let score_cp = stats
+            .last_score
+            .map(|score| side_to_move_score(score, turn));
+        let time_ms = stats
+            .last_search_duration
+            .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
+        UciResponseFormatter::format_info(depth, nodes, time_ms, score_cp, Some(best_move))
     }
 
     /// Sets an engine option. Option names are not case-sensitive.
@@ -390,6 +425,15 @@ mod tests {
         assert!(result.is_none()); // No error expected
     }
 
+    /// Checks that the last line of a `go` response is a `bestmove` line. A searched move has an
+    /// `info` line before it.
+    fn has_bestmove(response: &str) -> bool {
+        response
+            .lines()
+            .last()
+            .is_some_and(|line| line.starts_with("bestmove "))
+    }
+
     fn go_cmd(
         depth: Option<u8>,
         movetime: Option<u64>,
@@ -423,7 +467,7 @@ mod tests {
             protocol.execute_command(go_cmd(Some(4), None, None, None, None, None, false));
         assert!(response.is_some());
         let response_str = response.unwrap();
-        assert!(response_str.starts_with("bestmove "));
+        assert!(has_bestmove(&response_str));
     }
 
     #[test]
@@ -441,7 +485,7 @@ mod tests {
         let elapsed = start.elapsed();
 
         assert!(response.is_some());
-        assert!(response.unwrap().starts_with("bestmove "));
+        assert!(has_bestmove(&response.unwrap()));
         assert!(
             elapsed < std::time::Duration::from_secs(2),
             "movetime 500ms should finish well under 2s, took {elapsed:?}"
@@ -467,7 +511,7 @@ mod tests {
             false,
         ));
         assert!(response.is_some());
-        assert!(response.unwrap().starts_with("bestmove "));
+        assert!(has_bestmove(&response.unwrap()));
     }
 
     #[test]
@@ -489,7 +533,7 @@ mod tests {
             false,
         ));
         assert!(response.is_some());
-        assert!(response.unwrap().starts_with("bestmove "));
+        assert!(has_bestmove(&response.unwrap()));
     }
 
     #[test]
@@ -508,7 +552,7 @@ mod tests {
         let elapsed_d1 = start.elapsed();
 
         assert!(response.is_some());
-        assert!(response.unwrap().starts_with("bestmove "));
+        assert!(has_bestmove(&response.unwrap()));
         assert!(
             elapsed_d1 < std::time::Duration::from_millis(500),
             "Depth 1 should be very fast, took {elapsed_d1:?}"
@@ -550,7 +594,7 @@ mod tests {
         let response =
             protocol.execute_command(go_cmd(Some(2), None, None, None, None, None, false));
         assert!(response.is_some());
-        assert!(response.unwrap().starts_with("bestmove "));
+        assert!(has_bestmove(&response.unwrap()));
     }
 
     #[test]
@@ -565,7 +609,7 @@ mod tests {
         let response =
             protocol.execute_command(go_cmd(Some(2), None, None, None, None, None, false));
         assert!(response.is_some());
-        assert!(response.unwrap().starts_with("bestmove "));
+        assert!(has_bestmove(&response.unwrap()));
     }
 
     #[test]
@@ -584,7 +628,7 @@ mod tests {
         // Verify via the engine's configured search depth after Go resets it.
         let response = protocol.execute_command(go_cmd(None, None, None, None, None, None, false));
         assert!(response.is_some());
-        assert!(response.unwrap().starts_with("bestmove "));
+        assert!(has_bestmove(&response.unwrap()));
         // After Go with no depth, engine should be at default depth (4), not 1
         assert_eq!(
             protocol.engine.search_depth(),
@@ -626,7 +670,7 @@ mod tests {
         protocol.execute_command(startpos());
         let response =
             protocol.execute_command(go_cmd(Some(2), None, None, None, None, None, false));
-        assert!(response.unwrap().starts_with("bestmove "));
+        assert!(has_bestmove(&response.unwrap()));
         assert!(
             protocol.engine.get_search_stats().positions_searched > 0,
             "the engine should search, not play a book move"
@@ -634,13 +678,68 @@ mod tests {
     }
 
     #[test]
+    fn test_search_prints_info_line_before_bestmove() {
+        let mut protocol = UciProtocol::new();
+        protocol.execute_command(UciCommand::Uci);
+        set_option(&mut protocol, "OwnBook", "false");
+        protocol.execute_command(startpos());
+        let response = protocol
+            .execute_command(go_cmd(Some(3), None, None, None, None, None, false))
+            .unwrap();
+        let lines: Vec<&str> = response.lines().collect();
+        assert_eq!(lines.len(), 2, "{response}");
+        assert!(lines[0].starts_with("info depth 3 nodes "), "{response}");
+        assert!(lines[0].contains(" score cp "), "{response}");
+        let best_move = lines[1].strip_prefix("bestmove ").unwrap();
+        assert!(
+            lines[0].ends_with(&format!(" pv {best_move}")),
+            "{response}"
+        );
+    }
+
+    #[test]
+    fn test_info_score_is_from_side_to_move() {
+        // Black to move, and Black is a queen up. The score must be positive for Black.
+        let mut protocol = UciProtocol::new();
+        protocol.execute_command(UciCommand::Uci);
+        set_option(&mut protocol, "OwnBook", "false");
+        protocol.execute_command(UciCommand::Position {
+            fen: Some("4k3/8/8/3q4/8/8/8/4K3 b - - 0 1".to_string()),
+            moves: vec![],
+        });
+        let response = protocol
+            .execute_command(go_cmd(Some(3), None, None, None, None, None, false))
+            .unwrap();
+        let cp: i32 = response
+            .split_whitespace()
+            .skip_while(|word| *word != "cp")
+            .nth(1)
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(cp > 500, "{response}");
+    }
+
+    #[test]
     fn test_own_book_true_plays_book_move_at_start() {
         let mut protocol = UciProtocol::new();
         protocol.execute_command(UciCommand::Uci);
         protocol.execute_command(startpos());
-        let response =
-            protocol.execute_command(go_cmd(Some(2), None, None, None, None, None, false));
-        assert!(response.unwrap().starts_with("bestmove "));
+        let response = protocol
+            .execute_command(go_cmd(Some(2), None, None, None, None, None, false))
+            .unwrap();
+        let lines: Vec<&str> = response.lines().collect();
+        assert_eq!(lines.len(), 3, "{response}");
+        assert_eq!(lines[0], "info string book move");
+        let best_move = lines[2].strip_prefix("bestmove ").unwrap();
+        assert!(
+            lines[1].starts_with("info depth 0 nodes 0 time 0 score cp "),
+            "{response}"
+        );
+        assert!(
+            lines[1].ends_with(&format!(" pv {best_move}")),
+            "{response}"
+        );
         assert_eq!(protocol.engine.get_search_stats().positions_searched, 0);
     }
 
@@ -663,7 +762,7 @@ mod tests {
             protocol.execute_command(startpos());
             let response =
                 protocol.execute_command(go_cmd(Some(3), None, None, None, None, None, false));
-            assert!(response.unwrap().starts_with("bestmove "));
+            assert!(has_bestmove(&response.unwrap()));
         }
     }
 

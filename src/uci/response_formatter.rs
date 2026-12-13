@@ -57,6 +57,11 @@ impl UciResponseFormatter {
         info
     }
 
+    /// Format an `info string` line: free text for the GUI.
+    pub fn format_info_string(message: &str) -> String {
+        format!("info string {message}")
+    }
+
     /// Format error message (not standard UCI, but useful for debugging)
     pub fn format_error(message: &str) -> String {
         format!("info string Error: {message}")

@@ -352,6 +352,7 @@ impl Engine {
         SearchStats {
             positions_searched: self.search_context.searched_position_count(),
             depth: self.search_context.search_depth(),
+            completed_depth: self.search_context.last_completed_depth(),
             last_score: self.state.last_score,
             last_search_duration: self.search_context.last_search_duration(),
         }
@@ -637,7 +638,10 @@ impl Engine {
 #[derive(Debug, Clone)]
 pub struct SearchStats {
     pub positions_searched: usize,
+    /// The configured search depth.
     pub depth: u8,
+    /// The deepest iteration that the last search completed.
+    pub completed_depth: Option<u8>,
     pub last_score: Option<i16>,
     pub last_search_duration: Option<Duration>,
 }
@@ -683,6 +687,28 @@ mod tests {
             valid_checkmates.contains(&chess_move),
             "{chess_move} does not lead to checkmate"
         );
+    }
+
+    #[test]
+    fn test_completed_depth_equals_fixed_depth() {
+        let mut engine = Engine::new();
+        engine.set_use_book(false);
+        engine.set_search_depth(3);
+        engine.get_best_move().unwrap();
+        assert_eq!(engine.get_search_stats().completed_depth, Some(3));
+    }
+
+    #[test]
+    fn test_timed_search_reports_the_depth_it_completed() {
+        let mut engine = Engine::new();
+        engine.set_use_book(false);
+        engine.set_threads(1).unwrap();
+        // The time-limited search sets the configured depth to 100. It cannot get there in 50 ms.
+        engine
+            .get_best_move_with_time_limit(Duration::from_millis(50))
+            .unwrap();
+        let completed = engine.get_search_stats().completed_depth.unwrap();
+        assert!((1..100).contains(&completed), "completed depth {completed}");
     }
 
     #[test]
