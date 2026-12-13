@@ -215,7 +215,7 @@ Interior nodes use incremental selection (pick-best), not a full sort. The PV mo
   - `game.rs` - `play`, `watch`, `pvp`
   - `analyze.rs` - `best-move`
   - `uci.rs` - `uci`
-  - `dev.rs` - `dev perft`, `dev search-bench`, `dev elo`, `dev puzzles`
+  - `dev.rs` - `dev perft`, `dev search-bench`, `dev bench`, `dev elo`, `dev puzzles`
 - `tools/` - Code for the developer tools
   - `position_counter.rs`, `alpha_beta_benchmark.rs`, `stockfish_elo.rs`, `puzzle_suite.rs`
 - `uci/` - UCI protocol implementation

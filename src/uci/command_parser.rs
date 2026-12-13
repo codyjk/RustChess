@@ -9,6 +9,8 @@ pub enum UciCommand {
     Uci,
     /// Check if engine is ready
     IsReady,
+    /// The next search is in a new game
+    UciNewGame,
     /// Set position from FEN or startpos with optional moves
     Position {
         fen: Option<String>,
@@ -28,7 +30,7 @@ pub enum UciCommand {
     Stop,
     /// Quit the engine
     Quit,
-    /// Set an option (UCI protocol feature, currently not implemented)
+    /// Set an engine option, for example `Hash` or `Threads`
     SetOption { name: String, value: Option<String> },
     /// Unknown or unimplemented command
     Unknown(String),
@@ -49,6 +51,7 @@ impl FromStr for UciCommand {
         match command.as_str() {
             "uci" => Ok(UciCommand::Uci),
             "isready" => Ok(UciCommand::IsReady),
+            "ucinewgame" => Ok(UciCommand::UciNewGame),
             "quit" => Ok(UciCommand::Quit),
             "stop" => Ok(UciCommand::Stop),
 
@@ -192,6 +195,14 @@ mod tests {
     #[test]
     fn test_parse_uci() {
         assert_eq!("uci".parse::<UciCommand>().unwrap(), UciCommand::Uci);
+    }
+
+    #[test]
+    fn test_parse_ucinewgame() {
+        assert_eq!(
+            "ucinewgame".parse::<UciCommand>().unwrap(),
+            UciCommand::UciNewGame
+        );
     }
 
     #[test]

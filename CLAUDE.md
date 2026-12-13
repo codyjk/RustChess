@@ -51,10 +51,10 @@ Three-layer design separating generic search from chess-specific logic:
 - **`precompile/`**: Build script (`build = "precompile/src/main.rs"`) generates Zobrist hash tables, magic bitboard lookup tables, and opening book at compile time
 - **`common/`**: `Bitboard` (u64 wrapper) and `Square` (u8 newtype) shared between engine and precompiler
 - **`game/`**: Game loop with `InputSource`/`GameRenderer` trait abstractions for I/O modularity. `game/session.rs` runs games and switches modes.
-- **`uci/`**: UCI protocol state machine for GUI integration
+- **`uci/`**: UCI protocol state machine for GUI integration. Options: `Hash`, `Threads`, `OwnBook`. One `Engine` lasts for the session, so the TT and the options stay between moves; `ucinewgame` clears the TT.
 - **`tui/`**: ratatui-based terminal UI, colors customizable via `tui_colors.toml`
 - **`evaluate/`**: Tapered evaluation. Terms: material and piece-square tables (separate MG/EG for all piece types). Pawn structure (passed/doubled/isolated/backward/connected). Piece activity (bishop pair, knight outposts, rook on open files/7th rank). Also king safety (pawn shield, open file penalty, knight attack units) and mobility (knights and bishops, from magic bitboards). Uses `LazyLock<Targets>` singleton for standalone eval; during search, shares `MoveGenerator::targets()` to avoid duplicate allocation.
-- **`cli/`**: clap 4 commands: `play`, `watch`, `pvp`, `best-move`, `uci`, and `dev` (`perft`, `search-bench`, `elo`, `puzzles`). Each command returns `anyhow::Result`, and `main` exits with code 1 on an error. The old command names are hidden aliases.
+- **`cli/`**: clap 4 commands: `play`, `watch`, `pvp`, `best-move`, `uci`, and `dev` (`perft`, `search-bench`, `bench`, `elo`, `puzzles`). Each command returns `anyhow::Result`, and `main` exits with code 1 on an error. The old command names are hidden aliases.
 - **`tools/`**: the code for the `dev` commands (perft, search benchmark, Stockfish Elo, puzzle suite).
 
 ### Key patterns
@@ -84,6 +84,8 @@ make test perft
 ```
 
 Use depth 4-5 for iteration; depth 6+ for final validation only. Position counts must match exactly after optimization changes (correctness check).
+
+`chess dev bench` prints a node count signature (fixed positions, depth 10, 1 thread, empty TT for each position). A change that keeps the node count does not change how the engine plays. Put `Bench: <nodes>` in the commit message of each change to the search or the evaluation.
 
 Puzzle solve rates measure eval quality (not latency):
 

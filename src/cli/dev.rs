@@ -1,7 +1,8 @@
-//! Developer tool commands: perft, search-bench, elo, and puzzles.
+//! Developer tool commands: perft, search-bench, bench, elo, and puzzles.
 
 use anyhow::Result;
 use chess::tools::alpha_beta_benchmark::{list_positions, run_alpha_beta_benchmark};
+use chess::tools::bench::{DEFAULT_BENCH_DEPTH, print_bench, run_bench};
 use chess::tools::position_counter::{CountPositionsStrategy, run_count_positions};
 use chess::tools::puzzle_suite::run_puzzle_suite;
 use chess::tools::stockfish_elo::determine_stockfish_elo;
@@ -21,6 +22,12 @@ pub(crate) enum DevCommand {
     /// The benchmark reports nodes per second, the transposition table hit rate, and other
     /// metrics.
     SearchBench(SearchBenchArgs),
+    /// Search fixed positions to a fixed depth, and print the total node count.
+    ///
+    /// The search uses one thread and an empty transposition table for each position, so the
+    /// node count is the same on each run. It is a signature of the search behavior: a change
+    /// that does not alter it does not change how the engine plays.
+    Bench(BenchArgs),
     /// Estimate the Elo rating of the engine with games against Stockfish.
     ///
     /// After each set of games, the Stockfish Elo goes up or down by 25, until the engine
@@ -35,6 +42,7 @@ impl DevCommand {
         match self {
             DevCommand::Perft(args) => args.run(),
             DevCommand::SearchBench(args) => args.run(),
+            DevCommand::Bench(args) => args.run(),
             DevCommand::Elo(args) => args.run(),
             DevCommand::Puzzles(args) => args.run(),
         }
@@ -84,6 +92,22 @@ impl SearchBenchArgs {
         } else {
             run_alpha_beta_benchmark(self.depth, self.parallel, self.position)?;
         }
+        Ok(())
+    }
+}
+
+// Options for `dev bench`.
+#[derive(clap::Args)]
+pub(crate) struct BenchArgs {
+    /// Search depth, in plies. Compare node counts only at the same depth.
+    #[arg(short, long, default_value_t = DEFAULT_BENCH_DEPTH,
+          value_parser = clap::value_parser!(u8).range(1..))]
+    depth: u8,
+}
+
+impl BenchArgs {
+    pub(crate) fn run(self) -> Result<()> {
+        print_bench(&run_bench(self.depth)?);
         Ok(())
     }
 }

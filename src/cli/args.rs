@@ -116,6 +116,10 @@ mod tests {
             Command::Dev(DevCommand::SearchBench(_))
         ));
         assert!(matches!(
+            parse(&["dev", "bench", "-d", "5"]),
+            Command::Dev(DevCommand::Bench(_))
+        ));
+        assert!(matches!(
             parse(&["dev", "elo", "--no-tui"]),
             Command::Dev(DevCommand::Elo(_))
         ));
@@ -193,6 +197,7 @@ mod tests {
             (&["dev", "perft"], "depth", "4"),
             (&["dev", "perft"], "strategy", "all"),
             (&["dev", "search-bench"], "depth", "4"),
+            (&["dev", "bench"], "depth", "10"),
             (&["dev", "elo"], "depth", "4"),
             (&["dev", "elo"], "starting_elo", "1320"),
             (&["dev", "elo"], "time_limit", "1000"),

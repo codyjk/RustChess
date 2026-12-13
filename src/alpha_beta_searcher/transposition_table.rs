@@ -50,7 +50,8 @@ impl<M: Clone> Default for TTBucket<M> {
     }
 }
 
-const DEFAULT_TT_SIZE_MB: usize = 64;
+/// Default size of the transposition table, in megabytes.
+pub const DEFAULT_TT_SIZE_MB: usize = 64;
 
 /// Fixed-size transposition table with bounded memory and O(1) access.
 ///

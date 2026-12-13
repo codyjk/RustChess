@@ -95,8 +95,11 @@ pub enum EngineError {
 pub struct Engine {
     state: GameState,
     book: Book,
+    use_book: bool,
     move_generator: MoveGenerator,
     search_context: SearchContext<ChessMove>,
+    /// The thread pool for the parallel root search. `None` uses the global Rayon pool.
+    thread_pool: Option<rayon::ThreadPool>,
 }
 
 impl Default for Engine {
@@ -114,9 +117,55 @@ impl Engine {
         Self {
             state: GameState::new(config.starting_position),
             book: Book::default(),
+            use_book: true,
             move_generator: MoveGenerator::default(),
             search_context: SearchContext::new(config.search_depth),
+            thread_pool: None,
         }
+    }
+
+    /// Sets a new position and clears the game history. The transposition table and the
+    /// settings stay. Use this between the moves of one game.
+    pub fn set_position(&mut self, board: Board) {
+        self.state = GameState::new(board);
+    }
+
+    /// Prepares for a new game. Clears the transposition table, the killer moves, and the search
+    /// statistics, and sets the starting position. The settings stay.
+    pub fn new_game(&mut self) {
+        self.state = GameState::default();
+        self.search_context.reset_stats();
+    }
+
+    /// Replaces the transposition table with an empty table of about `size_mb` megabytes.
+    pub fn set_hash_mb(&mut self, size_mb: usize) {
+        self.search_context.set_tt_size_mb(size_mb);
+    }
+
+    /// Sets the number of search threads. With 1 thread, the root search is sequential and runs
+    /// on the calling thread.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the operating system cannot start the threads.
+    pub fn set_threads(&mut self, threads: usize) -> Result<(), rayon::ThreadPoolBuildError> {
+        if threads <= 1 {
+            self.search_context.set_parallel(false);
+            self.thread_pool = None;
+        } else {
+            self.thread_pool = Some(
+                rayon::ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .build()?,
+            );
+            self.search_context.set_parallel(true);
+        }
+        Ok(())
+    }
+
+    /// Turns the opening book on or off.
+    pub fn set_use_book(&mut self, use_book: bool) {
+        self.use_book = use_book;
     }
 
     pub fn board(&self) -> &Board {
@@ -429,6 +478,9 @@ impl Engine {
     // Private helper methods
 
     fn get_book_move(&mut self) -> Option<ChessMove> {
+        if !self.use_book {
+            return None;
+        }
         let current_turn = self.state.board.turn();
         let line = self.get_book_line();
         let candidate_moves = self.book.get_next_moves(line);
@@ -505,16 +557,24 @@ impl Engine {
         }
     }
 
+    /// Searches the current position. If the engine has its own thread pool, the search runs in
+    /// that pool.
+    fn search_in_pool(&mut self) -> Result<ChessMove, SearchError> {
+        let contempt = self.contempt();
+        let context = &mut self.search_context;
+        let board = &mut self.state.board;
+        let history = self.state.position_hashes.clone();
+        let search = || search_best_move_with_history(context, board, history, contempt);
+        match &self.thread_pool {
+            Some(pool) => pool.install(search),
+            None => search(),
+        }
+    }
+
     /// Core search without Ctrl-C polling. Used by time-limited and UCI search paths.
     fn run_search(&mut self) -> Result<ChessMove, EngineError> {
         self.search_context.clear_stop();
-        let contempt = self.contempt();
-        let move_result = search_best_move_with_history(
-            &mut self.search_context,
-            &mut self.state.board,
-            self.state.position_hashes.clone(),
-            contempt,
-        );
+        let move_result = self.search_in_pool();
         let best_move = move_result.map_err(|err| EngineError::SearchError { error: err })?;
         self.state.last_score = self.search_context.last_score();
         Ok(best_move)
@@ -539,13 +599,7 @@ impl Engine {
             }
         });
 
-        let contempt = self.contempt();
-        let move_result = search_best_move_with_history(
-            &mut self.search_context,
-            &mut self.state.board,
-            self.state.position_hashes.clone(),
-            contempt,
-        );
+        let move_result = self.search_in_pool();
 
         // Check if user requested stop before we overwrite the flag for the polling thread
         let was_stopped = self.search_context.should_stop();

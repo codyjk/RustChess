@@ -393,6 +393,11 @@ impl<M: Clone + Send + Sync + 'static> SearchContext<M> {
         self.killer_manager.clear();
     }
 
+    /// Replaces the transposition table with an empty table of about `size_mb` megabytes.
+    pub fn set_tt_size_mb(&mut self, size_mb: usize) {
+        self.transposition_table = TranspositionTable::new(size_mb);
+    }
+
     pub fn store_killer(&self, ply: u8, killer: M) {
         self.killer_manager.store(ply, killer);
     }

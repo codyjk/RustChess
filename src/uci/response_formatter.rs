@@ -6,12 +6,24 @@ use std::fmt::Write;
 pub struct UciResponseFormatter;
 
 impl UciResponseFormatter {
-    /// Format the 'uci' command response
-    pub fn format_uci_response() -> String {
-        "id name RustChess\n\
-         id author CJK\n\
-         uciok"
-            .to_string()
+    /// Format the 'uci' command response. Each item of `options` is one `option` line.
+    pub fn format_uci_response(options: &[String]) -> String {
+        let mut response = String::from("id name RustChess\nid author CJK\n");
+        for option in options {
+            writeln!(response, "{option}").unwrap();
+        }
+        response.push_str("uciok");
+        response
+    }
+
+    /// Format an `option` line for an integer option.
+    pub fn format_spin_option(name: &str, default: usize, min: usize, max: usize) -> String {
+        format!("option name {name} type spin default {default} min {min} max {max}")
+    }
+
+    /// Format an `option` line for an on/off option.
+    pub fn format_check_option(name: &str, default: bool) -> String {
+        format!("option name {name} type check default {default}")
     }
 
     /// Format the 'isready' command response
@@ -57,10 +69,18 @@ mod tests {
 
     #[test]
     fn test_format_uci_response() {
-        let response = UciResponseFormatter::format_uci_response();
-        assert!(response.contains("id name RustChess"));
-        assert!(response.contains("id author"));
-        assert!(response.contains("uciok"));
+        let options = [UciResponseFormatter::format_check_option("OwnBook", true)];
+        let response = UciResponseFormatter::format_uci_response(&options);
+        assert!(response.starts_with("id name RustChess\nid author"));
+        assert!(response.ends_with("option name OwnBook type check default true\nuciok"));
+    }
+
+    #[test]
+    fn test_format_spin_option() {
+        assert_eq!(
+            UciResponseFormatter::format_spin_option("Hash", 64, 1, 4096),
+            "option name Hash type spin default 64 min 1 max 4096"
+        );
     }
 
     #[test]

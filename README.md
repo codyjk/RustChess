@@ -47,8 +47,9 @@ Developer tools: perft, search benchmark, Elo estimate, and puzzles
 Usage: chess dev <COMMAND>
 
 Commands:
-  perft         Count the positions at a depth (perft), and report the time
+  perft         Count the positions that move generation reaches, and report the time
   search-bench  Run a quick alpha-beta search benchmark on a set of positions
+  bench         Search fixed positions to a fixed depth, and print the total node count
   elo           Estimate the Elo rating of the engine with games against Stockfish
   puzzles       Run the puzzle suite and report the solve rates
   help          Print this message or the help of the given subcommand(s)
@@ -93,6 +94,16 @@ chess uci
 ```
 
 This starts UCI mode, where the engine reads UCI commands from `stdin` and responds on `stdout`. You can use this with popular chess GUIs like Arena, cutechess-cli, or for integration with online platforms like lichess.
+
+The engine has these UCI options:
+
+| Option    | Type  | Default        | Description                                          |
+| --------- | ----- | -------------- | ---------------------------------------------------- |
+| `Hash`    | spin  | 64             | Size of the transposition table, in MB (1 to 4096).  |
+| `Threads` | spin  | number of CPUs | Search threads. With 1, the search is sequential.    |
+| `OwnBook` | check | true           | Use the built-in opening book.                       |
+
+The transposition table stays between moves. The `ucinewgame` command clears it.
 
 ### Customizing TUI Colors
 

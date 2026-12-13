@@ -10,4 +10,4 @@ mod tests;
 
 pub use search::{SearchContext, SearchError, alpha_beta_search};
 pub use traits::*;
-pub use transposition_table::{BoundType, TranspositionTable};
+pub use transposition_table::{BoundType, DEFAULT_TT_SIZE_MB, TranspositionTable};

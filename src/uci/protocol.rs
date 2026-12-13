@@ -1,12 +1,15 @@
 //! UCI protocol state machine and command execution
 
 use std::io::{self, Write};
+use std::num::NonZeroUsize;
+use std::ops::RangeInclusive;
 use std::str::FromStr;
 
 use common::bitboard::Square;
 
 use super::command_parser::UciCommand;
 use super::response_formatter::UciResponseFormatter;
+use crate::alpha_beta_searcher::DEFAULT_TT_SIZE_MB;
 use crate::board::Board;
 use crate::board::piece::Piece;
 use crate::game::engine::{Engine, EngineConfig};
@@ -20,6 +23,53 @@ pub enum UciState {
     Ready,
     /// Currently searching
     Searching,
+}
+
+/// Smallest and largest values of the `Hash` option, in megabytes.
+const HASH_RANGE_MB: RangeInclusive<usize> = 1..=4096;
+
+/// Largest value of the `Threads` option.
+const MAX_THREADS: usize = 256;
+
+/// Default value of the `Threads` option. A new engine searches the root moves in the global
+/// Rayon pool, which has one thread for each CPU.
+fn default_threads() -> usize {
+    std::thread::available_parallelism().map_or(1, NonZeroUsize::get)
+}
+
+/// Returns the `option` lines of the `uci` response.
+fn option_lines() -> Vec<String> {
+    vec![
+        UciResponseFormatter::format_spin_option(
+            "Hash",
+            DEFAULT_TT_SIZE_MB,
+            *HASH_RANGE_MB.start(),
+            *HASH_RANGE_MB.end(),
+        ),
+        UciResponseFormatter::format_spin_option("Threads", default_threads(), 1, MAX_THREADS),
+        UciResponseFormatter::format_check_option("OwnBook", true),
+    ]
+}
+
+/// Parses the value of a spin option, and checks that it is in `range`.
+fn parse_spin(
+    name: &str,
+    value: Option<&str>,
+    range: RangeInclusive<usize>,
+) -> Result<usize, String> {
+    let value = value.ok_or_else(|| format!("option {name} requires a value"))?;
+    let number: usize = value
+        .parse()
+        .map_err(|_| format!("invalid {name} value: {value}"))?;
+    if range.contains(&number) {
+        Ok(number)
+    } else {
+        Err(format!(
+            "{name} must be from {} to {}, not {number}",
+            range.start(),
+            range.end()
+        ))
+    }
 }
 
 /// Calculate time allocation for a single move.
@@ -68,10 +118,15 @@ impl UciProtocol {
         match command {
             UciCommand::Uci => {
                 self.state = UciState::Ready;
-                Some(UciResponseFormatter::format_uci_response())
+                Some(UciResponseFormatter::format_uci_response(&option_lines()))
             }
 
             UciCommand::IsReady => Some(UciResponseFormatter::format_ready_response()),
+
+            UciCommand::UciNewGame => {
+                self.engine.new_game();
+                None
+            }
 
             UciCommand::Position { fen, moves } => {
                 if let Err(e) = self.set_position(fen, moves) {
@@ -151,10 +206,10 @@ impl UciProtocol {
                 None
             }
 
-            UciCommand::SetOption { name: _, value: _ } => {
-                // Options not yet implemented
-                None
-            }
+            UciCommand::SetOption { name, value } => self
+                .set_option(&name, value.as_deref())
+                .err()
+                .map(|e| UciResponseFormatter::format_error(&e)),
 
             UciCommand::Unknown(cmd) => {
                 if !cmd.is_empty() {
@@ -177,18 +232,37 @@ impl UciProtocol {
             Board::default()
         };
 
-        // Create new engine with this position
-        let config = EngineConfig {
-            search_depth: 4, // Default depth, will be overridden by 'go depth N'
-            starting_position: board,
-        };
-        self.engine = Engine::with_config(config);
+        // Keep the engine, so that the transposition table and the options stay.
+        self.engine.set_position(board);
 
         // Apply moves if any
         for move_str in moves {
             self.apply_uci_move(&move_str)?;
         }
 
+        Ok(())
+    }
+
+    /// Sets an engine option. Option names are not case-sensitive.
+    fn set_option(&mut self, name: &str, value: Option<&str>) -> Result<(), String> {
+        match name.to_lowercase().as_str() {
+            "hash" => {
+                let size_mb = parse_spin(name, value, HASH_RANGE_MB)?;
+                self.engine.set_hash_mb(size_mb);
+            }
+            "threads" => {
+                let threads = parse_spin(name, value, 1..=MAX_THREADS)?;
+                self.engine
+                    .set_threads(threads)
+                    .map_err(|e| e.to_string())?;
+            }
+            "ownbook" => match value.map(str::to_lowercase).as_deref() {
+                Some("true") => self.engine.set_use_book(true),
+                Some("false") => self.engine.set_use_book(false),
+                _ => return Err(format!("OwnBook must be true or false, not {value:?}")),
+            },
+            _ => return Err(format!("Unknown option: {name}")),
+        }
         Ok(())
     }
 
@@ -516,6 +590,120 @@ mod tests {
             protocol.engine.search_depth(),
             4,
             "Search depth should reset to default (4) after go without explicit depth"
+        );
+    }
+
+    fn set_option(protocol: &mut UciProtocol, name: &str, value: &str) -> Option<String> {
+        protocol.execute_command(UciCommand::SetOption {
+            name: name.to_string(),
+            value: Some(value.to_string()),
+        })
+    }
+
+    fn startpos() -> UciCommand {
+        UciCommand::Position {
+            fen: None,
+            moves: vec![],
+        }
+    }
+
+    #[test]
+    fn test_uci_lists_options() {
+        let mut protocol = UciProtocol::new();
+        let response = protocol.execute_command(UciCommand::Uci).unwrap();
+        assert!(response.contains("option name Hash type spin default 64 min 1 max 4096"));
+        assert!(response.contains("option name Threads type spin default "));
+        assert!(response.contains("option name OwnBook type check default true"));
+        assert!(response.ends_with("uciok"));
+    }
+
+    #[test]
+    fn test_own_book_false_searches_and_stays_after_position() {
+        let mut protocol = UciProtocol::new();
+        protocol.execute_command(UciCommand::Uci);
+        assert_eq!(set_option(&mut protocol, "OwnBook", "false"), None);
+        // The position command must not reset the option.
+        protocol.execute_command(startpos());
+        let response =
+            protocol.execute_command(go_cmd(Some(2), None, None, None, None, None, false));
+        assert!(response.unwrap().starts_with("bestmove "));
+        assert!(
+            protocol.engine.get_search_stats().positions_searched > 0,
+            "the engine should search, not play a book move"
+        );
+    }
+
+    #[test]
+    fn test_own_book_true_plays_book_move_at_start() {
+        let mut protocol = UciProtocol::new();
+        protocol.execute_command(UciCommand::Uci);
+        protocol.execute_command(startpos());
+        let response =
+            protocol.execute_command(go_cmd(Some(2), None, None, None, None, None, false));
+        assert!(response.unwrap().starts_with("bestmove "));
+        assert_eq!(protocol.engine.get_search_stats().positions_searched, 0);
+    }
+
+    #[test]
+    fn test_setoption_names_are_not_case_sensitive() {
+        let mut protocol = UciProtocol::new();
+        assert_eq!(set_option(&mut protocol, "ownbook", "FALSE"), None);
+        assert_eq!(set_option(&mut protocol, "HASH", "1"), None);
+        assert_eq!(set_option(&mut protocol, "threads", "1"), None);
+    }
+
+    #[test]
+    fn test_search_with_each_thread_count() {
+        for threads in ["1", "2"] {
+            let mut protocol = UciProtocol::new();
+            protocol.execute_command(UciCommand::Uci);
+            assert_eq!(set_option(&mut protocol, "Threads", threads), None);
+            assert_eq!(set_option(&mut protocol, "Hash", "1"), None);
+            assert_eq!(set_option(&mut protocol, "OwnBook", "false"), None);
+            protocol.execute_command(startpos());
+            let response =
+                protocol.execute_command(go_cmd(Some(3), None, None, None, None, None, false));
+            assert!(response.unwrap().starts_with("bestmove "));
+        }
+    }
+
+    #[test]
+    fn test_setoption_rejects_bad_values() {
+        let mut protocol = UciProtocol::new();
+        for (name, value) in [
+            ("Hash", "0"),
+            ("Hash", "4097"),
+            ("Hash", "big"),
+            ("Threads", "0"),
+            ("Threads", "257"),
+            ("OwnBook", "yes"),
+            ("Contempt", "10"),
+        ] {
+            let response = set_option(&mut protocol, name, value);
+            assert!(
+                response.is_some_and(|r| r.starts_with("info string Error: ")),
+                "setoption {name} {value} should fail"
+            );
+        }
+        let response = protocol.execute_command(UciCommand::SetOption {
+            name: "Hash".to_string(),
+            value: None,
+        });
+        assert!(response.is_some_and(|r| r.contains("requires a value")));
+    }
+
+    #[test]
+    fn test_ucinewgame_resets_position() {
+        let mut protocol = UciProtocol::new();
+        protocol.execute_command(UciCommand::Uci);
+        protocol.execute_command(UciCommand::Position {
+            fen: None,
+            moves: vec!["e2e4".to_string()],
+        });
+        assert_eq!(protocol.execute_command(UciCommand::UciNewGame), None);
+        assert_eq!(
+            protocol.engine.board().current_position_hash(),
+            Board::default().current_position_hash()
         );
     }
 }
