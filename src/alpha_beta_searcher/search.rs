@@ -758,15 +758,17 @@ where
         }
 
         // Aspiration window: use narrow window around previous score at depth 4+
-        let (mut window_alpha, mut window_beta) =
-            if depth >= 4 && best_score > i16::MIN / 2 + 100 && best_score < i16::MAX / 2 - 100 {
-                (
-                    best_score.saturating_sub(ASPIRATION_WINDOW),
-                    best_score.saturating_add(ASPIRATION_WINDOW),
-                )
-            } else {
-                (i16::MIN, i16::MAX)
-            };
+        let (mut window_alpha, mut window_beta) = if depth >= 4
+            && best_score > -(i16::MAX / 2) + 100
+            && best_score < i16::MAX / 2 - 100
+        {
+            (
+                best_score.saturating_sub(ASPIRATION_WINDOW),
+                best_score.saturating_add(ASPIRATION_WINDOW),
+            )
+        } else {
+            (i16::MIN, i16::MAX)
+        };
 
         let search_result = if context.is_parallel() {
             search_root_parallel(

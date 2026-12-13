@@ -31,29 +31,19 @@ pub const BONUS_TABLES_EG: [[i16; 64]; 6] = [
     KING_ENDGAME_BONUSES,
 ];
 
-#[rustfmt::skip]
-pub const SQUARE_TO_WHITE_BONUS_INDEX: [usize; 64] = [
-    56, 57, 58, 59, 60, 61, 62, 63,
-    48, 49, 50, 51, 52, 53, 54, 55,
-    40, 41, 42, 43, 44, 45, 46, 47,
-    32, 33, 34, 35, 36, 37, 38, 39,
-    24, 25, 26, 27, 28, 29, 30, 31,
-    16, 17, 18, 19, 20, 21, 22, 23,
-     8,  9, 10, 11, 12, 13, 14, 15,
-     0,  1,  2,  3,  4,  5,  6,  7,
-];
-
-#[rustfmt::skip]
-pub const SQUARE_TO_BLACK_BONUS_INDEX: [usize; 64] = [
-     7,  6,  5,  4,  3,  2,  1,  0,
-    15, 14, 13, 12, 11, 10,  9,  8,
-    23, 22, 21, 20, 19, 18, 17, 16,
-    31, 30, 29, 28, 27, 26, 25, 24,
-    39, 38, 37, 36, 35, 34, 33, 32,
-    47, 46, 45, 44, 43, 42, 41, 40,
-    55, 54, 53, 52, 51, 50, 49, 48,
-    63, 62, 61, 60, 59, 58, 57, 56,
-];
+/// Returns the piece-square table index of a piece on the square `square_index` (a1 = 0).
+///
+/// The tables list rank 8 first, from White's point of view. For White the rank is flipped. For
+/// Black, whose point of view is the reverse, the square index is the table index. Thus a black
+/// piece gets the same bonus as a white piece on the mirrored square.
+#[inline(always)]
+pub const fn pst_index(is_white: bool, square_index: usize) -> usize {
+    if is_white {
+        square_index ^ 56
+    } else {
+        square_index
+    }
+}
 
 // --- Pawn PST (midgame and endgame) ---
 

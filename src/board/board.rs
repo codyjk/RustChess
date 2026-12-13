@@ -232,6 +232,14 @@ impl Board {
     pub fn to_fen(&self) -> String {
         super::fen_serialize::to_fen(self)
     }
+
+    /// Returns the same position with the colors swapped (see `fen_serialize::mirror_fen`).
+    #[cfg(test)]
+    pub(crate) fn mirrored(&self) -> Self {
+        super::fen_serialize::mirror_fen(&self.to_fen())
+            .parse()
+            .expect("the mirror of a valid position is valid")
+    }
 }
 
 impl Clone for Board {

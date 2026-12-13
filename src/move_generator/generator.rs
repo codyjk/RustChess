@@ -916,6 +916,31 @@ fn remove_invalid_moves(
     candidates.append(&mut valid_moves);
 }
 
+/// Returns `count` positions from random games. Each game starts at the start position and
+/// plays from 2 to 79 random legal moves. The same `seed` gives the same positions.
+#[cfg(test)]
+pub(crate) fn random_positions(count: usize, seed: u64) -> Vec<Board> {
+    let move_generator = MoveGenerator::default();
+    let mut rng = fastrand::Rng::with_seed(seed);
+    (0..count)
+        .map(|_| {
+            let mut board = Board::default();
+            for _ in 0..rng.usize(2..80) {
+                let turn = board.turn();
+                let moves = move_generator.generate_moves(&mut board, turn);
+                if moves.is_empty() {
+                    break;
+                }
+                moves[rng.usize(..moves.len())]
+                    .apply(&mut board)
+                    .expect("a generated move is legal");
+                board.toggle_turn();
+            }
+            board
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use smallvec::smallvec;

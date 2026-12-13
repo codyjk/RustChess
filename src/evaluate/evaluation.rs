@@ -23,12 +23,13 @@ use super::evaluation_tables::{
     KNIGHT_OUTPOST_SUPPORTED_EG, KNIGHT_OUTPOST_SUPPORTED_MG, MATERIAL_VALUES, MAX_PHASE,
     PASSED_PAWN_BONUS_EG, PASSED_PAWN_BONUS_MG, PAWN_SHIELD_BONUS, PHASE_WEIGHTS,
     ROOK_ON_SEVENTH_BONUS_EG, ROOK_ON_SEVENTH_BONUS_MG, ROOK_OPEN_FILE_BONUS_EG,
-    ROOK_OPEN_FILE_BONUS_MG, ROOK_SEMI_OPEN_FILE_BONUS_EG, ROOK_SEMI_OPEN_FILE_BONUS_MG,
-    SQUARE_TO_BLACK_BONUS_INDEX, SQUARE_TO_WHITE_BONUS_INDEX,
+    ROOK_OPEN_FILE_BONUS_MG, ROOK_SEMI_OPEN_FILE_BONUS_EG, ROOK_SEMI_OPEN_FILE_BONUS_MG, pst_index,
 };
 
-const BLACK_WINS: i16 = i16::MIN / 2;
 const WHITE_WINS: i16 = i16::MAX / 2;
+// The negative of `WHITE_WINS`, so that a mate has the same size for each side. `i16::MIN / 2` is
+// one more in size than `i16::MAX / 2`.
+const BLACK_WINS: i16 = -WHITE_WINS;
 
 /// Returns the score of the board from White's perspective (positive = White advantage).
 #[inline(always)]
@@ -148,10 +149,7 @@ fn player_material_score(board: &Board, color: Color, phase: u8) -> i16 {
     let mut material: i16 = 0;
     let pieces = board.pieces(color);
 
-    let index_lookup = match color {
-        Color::White => &SQUARE_TO_WHITE_BONUS_INDEX,
-        Color::Black => &SQUARE_TO_BLACK_BONUS_INDEX,
-    };
+    let is_white = color == Color::White;
 
     for &piece in &ALL_PIECES {
         let mut squares = pieces.locate(piece);
@@ -160,7 +158,7 @@ fn player_material_score(board: &Board, color: Color, phase: u8) -> i16 {
 
         while !squares.is_empty() {
             let sq_index = squares.pop_lsb_as_square().index() as usize;
-            let table_index = index_lookup[sq_index];
+            let table_index = pst_index(is_white, sq_index);
 
             let mg_bonus = BONUS_TABLES_MG[piece_idx][table_index];
             let eg_bonus = BONUS_TABLES_EG[piece_idx][table_index];
@@ -1574,6 +1572,32 @@ mod tests {
         assert!(
             score > 0,
             "White positional advantage should give positive score, got {score}"
+        );
+    }
+
+    #[test]
+    fn test_score_is_symmetric_under_color_mirror() {
+        // The score of a position must be the negative of the score of its mirror image. A
+        // term that treats the colors differently breaks this.
+        let move_generator = MoveGenerator::default();
+        let mut failures = Vec::new();
+        for mut board in crate::move_generator::random_positions(400, 7) {
+            let mut mirror = board.mirrored();
+            let turn = board.turn();
+            let original_score = score(&mut board, &move_generator, turn, 0);
+            let mirror_score = score(&mut mirror, &move_generator, turn.opposite(), 0);
+            if original_score != -mirror_score {
+                failures.push(format!(
+                    "{}: {original_score} vs mirror {mirror_score}",
+                    board.to_fen()
+                ));
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "{} positions are not symmetric, for example:\n{}",
+            failures.len(),
+            failures[..failures.len().min(8)].join("\n")
         );
     }
 }

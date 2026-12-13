@@ -78,10 +78,65 @@ pub(super) fn to_fen(board: &Board) -> String {
     fen
 }
 
+/// Returns the FEN of the same position with the colors swapped: the ranks are reversed, the
+/// pieces change color, and the side to move, the castling rights, and the en passant square
+/// change to the other side. The evaluation of the result must be the negative of the
+/// evaluation of the original position.
+#[cfg(test)]
+pub(super) fn mirror_fen(fen: &str) -> String {
+    let swap_case = |c: char| {
+        if c.is_ascii_uppercase() {
+            c.to_ascii_lowercase()
+        } else {
+            c.to_ascii_uppercase()
+        }
+    };
+    let parts: Vec<&str> = fen.split_whitespace().collect();
+    let placement: Vec<String> = parts[0]
+        .split('/')
+        .rev()
+        .map(|rank| rank.chars().map(swap_case).collect())
+        .collect();
+    let side = if parts[1] == "w" { "b" } else { "w" };
+    let castling: String = if parts[2] == "-" {
+        "-".to_string()
+    } else {
+        let swapped: String = parts[2].chars().map(swap_case).collect();
+        ['K', 'Q', 'k', 'q']
+            .iter()
+            .filter(|c| swapped.contains(**c))
+            .collect()
+    };
+    let en_passant = match parts[3] {
+        "-" => "-".to_string(),
+        square => {
+            let (file, rank) = square.split_at(1);
+            let rank = if rank == "3" { "6" } else { "3" };
+            format!("{file}{rank}")
+        }
+    };
+    format!(
+        "{} {side} {castling} {en_passant} {} {}",
+        placement.join("/"),
+        parts[4],
+        parts[5]
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::board::fen::STARTING_POSITION_FEN;
+
+    #[test]
+    fn test_mirror_fen() {
+        assert_eq!(
+            mirror_fen("rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w Kq c6 0 2"),
+            "rnbqkbnr/pppp1ppp/8/4p3/2P5/8/PP1PPPPP/RNBQKBNR b Qk c3 0 2"
+        );
+        let fen = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
+        assert_eq!(mirror_fen(&mirror_fen(fen)), fen);
+    }
 
     #[test]
     fn test_starting_position_fen() {
