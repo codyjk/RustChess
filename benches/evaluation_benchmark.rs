@@ -1,11 +1,12 @@
 //! Evaluation speed benchmark measuring raw board_material_score() throughput
 //! across a diverse set of positions covering all game phases.
 
+use std::hint::black_box;
 use std::str::FromStr;
 
 use chess::board::Board;
 use chess::evaluate::board_material_score;
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_group, criterion_main};
 
 /// ~70 FEN positions covering openings, middlegame, endgame, pawn structure
 /// extremes, and asymmetric material. The eval function is called at every

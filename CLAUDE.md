@@ -48,7 +48,7 @@ Three-layer design separating generic search from chess-specific logic:
 ### Other key modules
 
 - **`diagnostics/`**: Leaf utility (no `crate::` imports). Any layer can call `MemoryProfiler`. Calls in hot paths (`Board::clone`, `MoveGenerator::new`) are behind `#[cfg(feature = "instrumentation")]`.
-- **`precompile/`**: Build script (`build = "precompile/src/main.rs"`) generates Zobrist hash tables, magic bitboard lookup tables, and opening book at compile time
+- **`precompile/`**: Build script (`build = "precompile/src/main.rs"`) generates Zobrist hash tables, magic bitboard lookup tables, and opening book at compile time. The random number generator has a fixed seed, so each build makes the same tables and the same bench node count.
 - **`common/`**: `Bitboard` (u64 wrapper) and `Square` (u8 newtype) shared between engine and precompiler
 - **`game/`**: Game loop with `InputSource`/`GameRenderer` trait abstractions for I/O modularity. `game/session.rs` runs games and switches modes.
 - **`uci/`**: UCI protocol state machine for GUI integration. Options: `Hash`, `Threads`, `OwnBook`. One `Engine` lasts for the session, so the TT and the options stay between moves; `ucinewgame` clears the TT.

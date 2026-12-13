@@ -1,5 +1,7 @@
 //! Criterion benchmark of the alpha-beta search on a set of positions.
 
+use std::hint::black_box;
+
 use chess::alpha_beta_searcher::SearchContext;
 use chess::board::Board;
 use chess::board::castle_rights::CastleRights;
@@ -7,7 +9,7 @@ use chess::board::color::Color;
 use chess::board::piece::Piece;
 use chess::chess_position;
 use chess::chess_search::search_best_move;
-use criterion::{BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 
 fn benchmark_positions() -> Vec<(String, Board)> {
     vec![

@@ -10,6 +10,10 @@ NATIVE_FLAGS := RUSTFLAGS="-C target-cpu=native"
 CARGO_TOOLS := samply cargo-nextest cargo-machete cargo-deny typos-cli@1.50.3 taplo-cli@0.10.0 \
 	lychee@0.24.2 cargo-llvm-cov cargo-mutants
 
+# Stable toolchain from rust-toolchain.toml. `cargo install` warns when the toolchain file selects
+# the toolchain, so `make install` names it.
+TOOLCHAIN := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+
 # Pinned nightly toolchain. rustfmt needs it to group and merge imports.
 NIGHTLY := nightly-2026-10-01
 # Nightly-only rustfmt options. The Makefile passes them here, not in rustfmt.toml, so
@@ -41,7 +45,7 @@ test-toolchains: toolchains ## Install the toolchain parts for coverage (llvm-to
 	rustup component add miri rust-src --toolchain $(NIGHTLY)
 
 install: ## Build with native CPU optimizations and install to ~/.cargo/bin
-	$(NATIVE_FLAGS) cargo install --path . --locked
+	$(NATIVE_FLAGS) cargo +$(TOOLCHAIN) install --path . --locked
 	@which chess
 
 build: ## Build release with native CPU optimizations (no install)

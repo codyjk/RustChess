@@ -3,12 +3,14 @@
 //! This benchmark tracks position counting performance across
 //! different depths and starting positions.
 
+use std::hint::black_box;
+
 use chess::board::Board;
 use chess::board::color::Color;
 use chess::chess_position;
 use chess::move_generator::MoveGenerator;
 use chess::prelude::Piece;
-use criterion::{BenchmarkId, Criterion, black_box, criterion_group, criterion_main};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 
 /// Test positions for position counting benchmarks.
 fn test_positions() -> Vec<(String, Board)> {
