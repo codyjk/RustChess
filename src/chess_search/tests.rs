@@ -881,3 +881,42 @@ fn test_check_extension_skips_speculative_pruning_when_in_check() {
     // Verify the move is legal (king must escape check)
     let _move_str = chess_move.to_string();
 }
+
+#[test]
+fn test_depth_one_search_is_symmetric_under_color_mirror() {
+    // A depth 1 search is one move and then the quiescence search. No pruning depends on the
+    // move order at this depth, so the score of a position must be the negative of the score
+    // of its mirror image. A search part that treats the maximizing and the minimizing player
+    // differently breaks this.
+    let mut failures = Vec::new();
+    // Small transposition tables, cleared for each position: a new 64 MB table for each
+    // search makes the test slow.
+    let mut context = SearchContext::with_parallel(1, false);
+    let mut mirror_context = SearchContext::with_parallel(1, false);
+    context.set_tt_size_mb(1);
+    mirror_context.set_tt_size_mb(1);
+    for mut board in crate::move_generator::random_positions(50, 7) {
+        let mut mirror = board.mirrored();
+        context.reset_stats();
+        mirror_context.reset_stats();
+        if search_best_move(&mut context, &mut board).is_err() {
+            // No legal moves: the game is over.
+            continue;
+        }
+        search_best_move(&mut mirror_context, &mut mirror).unwrap();
+        let score = context.last_score().unwrap();
+        let mirror_score = mirror_context.last_score().unwrap();
+        if score != -mirror_score {
+            failures.push(format!(
+                "{}: {score} vs mirror {mirror_score}",
+                board.to_fen()
+            ));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} positions are not symmetric, for example:\n{}",
+        failures.len(),
+        failures[..failures.len().min(8)].join("\n")
+    );
+}

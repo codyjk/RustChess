@@ -1056,6 +1056,14 @@ const MAX_QUIESCENCE_DEPTH: u8 = 8;
 /// The search continues until reaching a "quiet" position where no tactical moves
 /// are available, or until `MAX_QUIESCENCE_DEPTH` is reached.
 ///
+/// Like `alpha_beta_minimax`, this is a minimax search: all scores and the window are from the
+/// point of view of the maximizing player. The maximizing player raises `alpha`, and the
+/// minimizing player lowers `beta`. The side to move can "stand pat": it can keep the static
+/// evaluation instead of a capture.
+///
+/// Transposition table entries from this search have depth 0. Thus the main search accepts
+/// them only at depth 0, where it calls this search.
+///
 /// # Parameters
 ///
 /// - `alpha` - Lower bound of search window
@@ -1066,7 +1074,7 @@ const MAX_QUIESCENCE_DEPTH: u8 = 8;
 /// # Returns
 ///
 /// The evaluation score for this position within the [alpha, beta] window.
-#[allow(clippy::too_many_arguments, clippy::only_used_in_recursion)]
+#[allow(clippy::too_many_arguments)]
 #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
 fn quiescence_search<S, G, E, O>(
     context: &SearchContext<G::Move>,
@@ -1076,7 +1084,7 @@ fn quiescence_search<S, G, E, O>(
     evaluator: &E,
     move_orderer: &O,
     mut alpha: i16,
-    beta: i16,
+    mut beta: i16,
     maximizing_player: bool,
     qdepth: u8,
 ) -> Result<i16, SearchError>
@@ -1087,14 +1095,18 @@ where
     E: Evaluator<S>,
     O: MoveOrderer<S, G::Move>,
 {
+    /// The depth of all transposition table entries from the quiescence search.
+    const QUIESCENCE_TT_DEPTH: u8 = 0;
+
     context.increment_position_count();
     context.increment_quiescence();
 
     // Probe TT for cached quiescence result
     context.increment_tt_probes();
-    let (cutoff_score, _tt_move) = context
-        .transposition_table
-        .probe_with_move(hash, qdepth, alpha, beta);
+    let (cutoff_score, _tt_move) =
+        context
+            .transposition_table
+            .probe_with_move(hash, QUIESCENCE_TT_DEPTH, alpha, beta);
 
     // Track miss
     if cutoff_score.is_none() {
@@ -1106,28 +1118,36 @@ where
         return Ok(score);
     }
 
-    // Save original alpha for bound type determination
-    let original_alpha = alpha;
-
-    if qdepth >= MAX_QUIESCENCE_DEPTH {
-        let score = evaluator.evaluate(state, 0);
+    let store = |score: i16, bound: BoundType| {
         context.increment_tt_stores();
         context
             .transposition_table
-            .store(hash, score, qdepth, BoundType::Exact, None);
-        return Ok(score);
-    }
+            .store(hash, score, QUIESCENCE_TT_DEPTH, bound, None);
+    };
+
+    // Save the original window for bound type determination
+    let original_alpha = alpha;
+    let original_beta = beta;
 
     let stand_pat = evaluator.evaluate(state, 0);
-    if stand_pat >= beta {
-        context.increment_tt_stores();
-        context
-            .transposition_table
-            .store(hash, beta, qdepth, BoundType::Lower, None);
-        return Ok(beta);
+    if qdepth >= MAX_QUIESCENCE_DEPTH {
+        store(stand_pat, BoundType::Exact);
+        return Ok(stand_pat);
     }
-    if stand_pat > alpha {
-        alpha = stand_pat;
+
+    // Stand pat: the side to move can keep the static evaluation, so it is a bound on the score.
+    if maximizing_player {
+        if stand_pat >= beta {
+            store(beta, BoundType::Lower);
+            return Ok(beta);
+        }
+        alpha = max(alpha, stand_pat);
+    } else {
+        if stand_pat <= alpha {
+            store(alpha, BoundType::Upper);
+            return Ok(alpha);
+        }
+        beta = min(beta, stand_pat);
     }
 
     context.increment_move_gen();
@@ -1142,10 +1162,7 @@ where
         .collect();
 
     if tactical_moves.is_empty() {
-        context.increment_tt_stores();
-        context
-            .transposition_table
-            .store(hash, stand_pat, qdepth, BoundType::Exact, None);
+        store(stand_pat, BoundType::Exact);
         return Ok(stand_pat);
     }
 
@@ -1153,72 +1170,80 @@ where
 
     let mut best_score = stand_pat;
 
-    // Delta pruning: get maximum possible tactical gain
+    // Delta pruning: if even the maximum tactical gain cannot reach the window, no capture can
+    // change the result. Only apply if max_gain is reasonable (not i16::MAX, which means no
+    // pruning).
     let max_gain = evaluator.max_tactical_gain(state);
+    if max_gain < i16::MAX {
+        let futile = if maximizing_player {
+            stand_pat.saturating_add(max_gain) < alpha
+        } else {
+            stand_pat.saturating_sub(max_gain) > beta
+        };
+        if futile {
+            let bound = if maximizing_player {
+                BoundType::Upper
+            } else {
+                BoundType::Lower
+            };
+            store(stand_pat, bound);
+            return Ok(stand_pat);
+        }
+    }
 
     for game_move in &tactical_moves {
-        // Delta pruning: skip moves that cannot possibly raise alpha
-        // Only apply if max_gain is reasonable (not i16::MAX which means no pruning)
-        if max_gain < i16::MAX {
-            // Even if we gain the maximum possible (e.g., capture queen), we still can't reach
-            // alpha
-            if let Some(optimistic_score) = stand_pat.checked_add(max_gain)
-                && optimistic_score < alpha
-            {
-                // All remaining moves are futile
-                break;
-            }
-        }
-
         game_move
             .apply(state)
             .expect("move application should succeed in quiescence");
         state.toggle_turn();
 
         let child_hash = state.position_hash();
-        let score = -quiescence_search(
+        let score = quiescence_search(
             context,
             state,
             child_hash,
             move_generator,
             evaluator,
             move_orderer,
-            -beta,
-            -alpha,
+            alpha,
+            beta,
             !maximizing_player,
             qdepth + 1,
-        )?;
+        );
 
         game_move
             .undo(state)
             .expect("move undo should succeed in quiescence");
         state.toggle_turn();
+        let score = score?;
 
-        if score >= beta {
-            context.increment_tt_stores();
-            context
-                .transposition_table
-                .store(hash, beta, qdepth, BoundType::Lower, None);
-            return Ok(beta);
-        }
-        if score > alpha {
-            alpha = score;
-        }
-        if score > best_score {
-            best_score = score;
+        if maximizing_player {
+            if score >= beta {
+                store(beta, BoundType::Lower);
+                return Ok(beta);
+            }
+            alpha = max(alpha, score);
+            best_score = max(best_score, score);
+        } else {
+            if score <= alpha {
+                store(alpha, BoundType::Upper);
+                return Ok(alpha);
+            }
+            beta = min(beta, score);
+            best_score = min(best_score, score);
         }
     }
 
-    // Store result with appropriate bound type
+    // Store result with appropriate bound type. A score that did not get inside the original
+    // window is only a bound.
     let bound_type = if best_score <= original_alpha {
         BoundType::Upper
+    } else if best_score >= original_beta {
+        BoundType::Lower
     } else {
         BoundType::Exact
     };
-    context.increment_tt_stores();
-    context
-        .transposition_table
-        .store(hash, best_score, qdepth, bound_type, None);
+    store(best_score, bound_type);
 
     Ok(best_score)
 }
