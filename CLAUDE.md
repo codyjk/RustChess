@@ -89,7 +89,7 @@ Use depth 4-5 for iteration; depth 6+ for final validation only. Position counts
 
 `chess dev bench` prints a node count signature (fixed positions, depth 10, 1 thread, empty TT for each position). A change that keeps the node count does not change how the engine plays. Put `Bench: <nodes>` in the commit message of each change to the search or the evaluation.
 
-Elo changes need a match. `make sprt CAND=<rev>` plays the revision against `main` at `8+0.08` with 1 thread and no book, and stops when the SPRT accepts H1 (+10 Elo or more) or H0. `tune/sprt.sh` lists the settings (`TC`, `ELO0`, `ELO1`, `GAMES`, `CONCURRENCY`). Each match adds a line to `tune/ledger.tsv`; commit that file. Merge an Elo change only when the SPRT accepts H1, and with 0 abnormal endings (time losses, illegal moves, crashes). Do not start cargo builds during a match, because the CPU load changes the engine timing.
+Elo changes need a match. `make sprt CAND=<rev>` plays the revision against `main` at `8+0.08` with 1 thread and no book, and stops when the SPRT accepts H1 (+10 Elo or more) or H0. `tune/sprt.sh` lists the settings (`TC`, `ELO0`, `ELO1`, `GAMES`, `CONCURRENCY`). Each match adds a line to `tune/ledger.tsv`; commit that file. Merge an Elo change only when the SPRT accepts H1 and the `abnormal` column is 0. That column counts the candidate's time losses, illegal moves, and crashes; `base_abnormal` counts the base. Do not start cargo builds during a match, because the CPU load changes the engine timing.
 
 Puzzle solve rates measure eval quality (not latency):
 

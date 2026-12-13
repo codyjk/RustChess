@@ -126,18 +126,29 @@ elif [[ $status -ne 0 ]]; then
 else
     result=done
 fi
-# Games that did not end on the board: time losses, illegal moves, crashes.
-abnormal=$(grep -o 'Termination "[^"]*"' "$run/games.pgn" 2>/dev/null | grep -vc '"normal"' ||
-    true)
+# Games that did not end on the board (time losses, illegal moves, crashes), by the engine that
+# lost them. In the PGN, the Result tag comes before the Termination tag.
+read -r abnormal base_abnormal < <(awk -v cand="cand-${cand:0:7}" '
+    /^\[White / { split($0, a, "\""); white = a[2] }
+    /^\[Black / { split($0, a, "\""); black = a[2] }
+    /^\[Result / { split($0, a, "\""); result = a[2] }
+    /^\[Termination / {
+        split($0, a, "\"")
+        if (a[2] != "normal") {
+            loser = result == "1-0" ? black : (result == "0-1" ? white : "")
+            if (loser == cand) c++; else o++
+        }
+    }
+    END { print c + 0, o + 0 }' "$run/games.pgn" 2>/dev/null || echo 0 0)
 
 if [[ ! -f $LEDGER ]]; then
-    printf 'date\tbase\tcand\ttc\tsprt\tgames\twins\tlosses\tdraws\telo\telo_error\tllr\tresult\tabnormal\trun\tnote\n' \
+    printf 'date\tbase\tcand\ttc\tsprt\tgames\twins\tlosses\tdraws\telo\telo_error\tllr\tresult\tabnormal\tbase_abnormal\trun\tnote\n' \
         >"$LEDGER"
 fi
-printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$(date +%Y-%m-%dT%H:%M)" "$base" "$cand" "$TC" "$sprt" "${games:-0}" "${wins:-0}" \
     "${losses:-0}" "${draws:-0}" "${elo:-}" "${elo_error:-}" "${llr:-}" "$result" \
-    "${abnormal:-0}" "$id" "$NOTE" >>"$LEDGER"
+    "${abnormal:-0}" "${base_abnormal:-0}" "$id" "$NOTE" >>"$LEDGER"
 
-echo "Result: $result, Elo ${elo:-?} +/- ${elo_error:-?}, $games games, $abnormal abnormal" \
-    "endings. Ledger: tune/ledger.tsv" >&2
+echo "Result: $result, Elo ${elo:-?} +/- ${elo_error:-?}, $games games. Abnormal endings:" \
+    "$abnormal lost by CAND, $base_abnormal lost by BASE. Ledger: tune/ledger.tsv" >&2

@@ -335,7 +335,7 @@ A change to the search or the evaluation can make the engine stronger or weaker.
 
 Each opening is played twice, with the colors reversed. The engines use 1 thread, a 16 MB hash table, and no opening book. Games, events, and output go to `tune/runs/<id>/`. Set `TC`, `ELO0`, `ELO1`, `GAMES`, or `CONCURRENCY` in the environment to change the match. For example, `make sprt CAND=my-branch ELO0=-5 ELO1=0` tests that a simplification does not lose strength.
 
-Merge a change only when the SPRT accepts H1 and the ledger shows 0 abnormal endings. Abnormal endings are time losses, illegal moves, and crashes. Do not start builds during a match, because the CPU load changes the engine timing.
+Merge a change only when the SPRT accepts H1 and the `abnormal` column of the ledger is 0. Abnormal endings are time losses, illegal moves, and crashes. The `abnormal` column counts the games that the candidate lost in this way, and `base_abnormal` counts the base. Do not start builds during a match, because the CPU load changes the engine timing.
 
 ## Profiling and Optimization
 

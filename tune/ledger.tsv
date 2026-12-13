@@ -1,3 +1,4 @@
-date	base	cand	tc	sprt	games	wins	losses	draws	elo	elo_error	llr	result	abnormal	run	note
-2026-12-13T10:49	037f837b5042	037f837b5042	2+0.02	none	20	14	6	0	147.19	135.12		done	0	20261213-104911-037f837-037f837	script test
-2026-12-13T11:05	037f837b5042	037f837b5042	8+0.08	none	400	179	191	30	-10.43	26.30		done	0	20261213-104941-037f837-037f837	self-test: identical engines
+date	base	cand	tc	sprt	games	wins	losses	draws	elo	elo_error	llr	result	abnormal	base_abnormal	run	note
+2026-12-13T10:49	037f837b5042	037f837b5042	2+0.02	none	20	14	6	0	147.19	135.12		done	0	0	20261213-104911-037f837-037f837	script test
+2026-12-13T11:05	037f837b5042	037f837b5042	8+0.08	none	400	179	191	30	-10.43	26.30		done	0	0	20261213-104941-037f837-037f837	self-test: identical engines
+2026-12-13T11:27	60a080b03931	972951c8b90f	8+0.08	[0,10]	208	200	3	5	626.42	157.14	2.95	H1	0	2	20261213-112221-60a080b-972951c	quiescence sign fix
