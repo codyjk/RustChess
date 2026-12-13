@@ -1101,6 +1101,15 @@ where
     context.increment_position_count();
     context.increment_quiescence();
 
+    // Check the stop flag and hard time limit every 4096 nodes, as the main search does. Most
+    // nodes are quiescence nodes, so without this check a large quiescence tree can run past the
+    // time limit.
+    if context.stats.count() & 0xFFF == 0
+        && (context.should_stop() || context.config.hard_time_exceeded())
+    {
+        return Err(SearchError::Stopped);
+    }
+
     // Probe TT for cached quiescence result
     context.increment_tt_probes();
     let (cutoff_score, _tt_move) =
