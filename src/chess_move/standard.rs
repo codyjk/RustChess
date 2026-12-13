@@ -137,7 +137,7 @@ impl StandardChessMove {
             board.increment_halfmove_clock();
         }
 
-        board.increment_fullmove_clock();
+        board.increment_fullmove_clock(color_of_piece_to_move);
         board.push_en_passant_target(en_passant_target);
         board.lose_castle_rights(lost_castle_rights);
         board
@@ -182,7 +182,7 @@ impl StandardChessMove {
 
         // Revert the board state.
         board.pop_halfmove_clock();
-        board.decrement_fullmove_clock();
+        board.decrement_fullmove_clock(color_of_piece_to_move_back);
         board.pop_en_passant_target();
         board.pop_castle_rights();
         board

@@ -2,6 +2,8 @@
 
 pub mod generator;
 mod magic_table;
+#[cfg(test)]
+mod perft_tests;
 pub mod rules;
 pub mod targets;
 

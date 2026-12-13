@@ -178,7 +178,7 @@ impl CastleChessMove {
         };
 
         board.increment_halfmove_clock();
-        board.increment_fullmove_clock();
+        board.increment_fullmove_clock(color);
         board.push_en_passant_target(None);
         board.lose_castle_rights(lost_castle_rights);
 
@@ -241,7 +241,7 @@ impl CastleChessMove {
             .expect("rook_from should be empty when undoing");
 
         // Revert the board state.
-        board.decrement_fullmove_clock();
+        board.decrement_fullmove_clock(color);
         board.pop_halfmove_clock();
         board.pop_en_passant_target();
         board.pop_castle_rights();

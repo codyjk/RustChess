@@ -272,7 +272,7 @@ fn generate_valid_moves(board: &mut Board, color: Color, targets: &Targets) -> C
     if check_info.in_double_check() {
         generate_king_moves(&mut moves, board, color, targets);
         // Still need to filter king moves to ensure they don't move into check
-        remove_invalid_king_moves(&mut moves, board, color, targets);
+        remove_invalid_king_and_en_passant_moves(&mut moves, board, color, targets);
         return moves;
     }
 
@@ -292,8 +292,8 @@ fn generate_valid_moves(board: &mut Board, color: Color, targets: &Targets) -> C
         // Filter non-king moves to only those that address the check
         filter_moves_by_target(&mut moves, board, color, legal_targets);
 
-        // Validate king moves only (non-king moves are guaranteed legal)
-        remove_invalid_king_moves(&mut moves, board, color, targets);
+        // Validate king moves and en passant moves (the other moves are legal)
+        remove_invalid_king_and_en_passant_moves(&mut moves, board, color, targets);
 
         return moves;
     }
@@ -328,7 +328,7 @@ fn generate_tactical_valid_moves(
     // In double check, only king captures are legal
     if check_info.in_double_check() {
         generate_king_captures(&mut moves, board, color, targets, opponent_pieces);
-        remove_invalid_king_moves(&mut moves, board, color, targets);
+        remove_invalid_king_and_en_passant_moves(&mut moves, board, color, targets);
         return moves;
     }
 
@@ -364,7 +364,7 @@ fn generate_tactical_valid_moves(
         // But also keep pawn promotions that block the check ray
         // (handled by filter_moves_by_target since promotions have a target square)
 
-        remove_invalid_king_moves(&mut moves, board, color, targets);
+        remove_invalid_king_and_en_passant_moves(&mut moves, board, color, targets);
         return moves;
     }
 
@@ -826,17 +826,35 @@ fn filter_moves_by_target(
 
     // Keep only moves that either:
     // 1. Are king moves (handled separately), OR
-    // 2. Land on legal target squares (capture checker or block check ray)
+    // 2. Land on legal target squares (capture checker or block check ray), OR
+    // 3. Are en passant captures of the checker. The captured pawn is not on the target square of
+    //    the move, but on the square behind it.
     candidates.retain(|chess_move| {
         let is_king_move = chess_move.from_square().overlaps(king_square);
-        is_king_move || chess_move.to_square().overlaps(legal_targets)
+        let captures_checker_en_passant = matches!(chess_move, ChessMove::EnPassant(_))
+            && en_passant_captured_pawn(chess_move.to_square().to_bitboard(), color)
+                .overlaps(legal_targets);
+        is_king_move
+            || chess_move.to_square().overlaps(legal_targets)
+            || captures_checker_en_passant
     });
 }
 
-/// Validates only king moves to ensure they don't move into check.
-/// Used when in check, where non-king moves are already guaranteed legal by check-aware generation.
+/// Returns the square of the pawn that an en passant capture by `color` to `target` removes.
+fn en_passant_captured_pawn(target: Bitboard, color: Color) -> Bitboard {
+    match color {
+        Color::White => target >> 8,
+        Color::Black => target << 8,
+    }
+}
+
+/// Validates king moves and en passant moves: they must not leave the king in check.
+///
+/// Used when in check. Check-aware generation makes the other moves legal. An en passant capture
+/// removes 2 pawns from one rank, so it can expose the king along that rank, and the pin
+/// information does not show this.
 #[cfg_attr(feature = "instrumentation", instrument(skip_all))]
-fn remove_invalid_king_moves(
+fn remove_invalid_king_and_en_passant_moves(
     candidates: &mut ChessMoveList,
     board: &mut Board,
     color: Color,
@@ -847,9 +865,10 @@ fn remove_invalid_king_moves(
 
     for chess_move in candidates.drain(..) {
         let is_king_move = chess_move.from_square().overlaps(king_square);
+        let is_en_passant = matches!(chess_move, ChessMove::EnPassant(_));
 
-        if is_king_move {
-            // Validate king moves by applying and checking if king is attacked
+        if is_king_move || is_en_passant {
+            // Apply the move, and check if the king is attacked
             chess_move
                 .apply(board)
                 .expect("move application should succeed when validating moves");
@@ -863,7 +882,7 @@ fn remove_invalid_king_moves(
                 valid_moves.push(chess_move);
             }
         } else {
-            // Non-king moves in check are guaranteed legal by check-aware generation
+            // Check-aware generation makes the other moves legal
             valid_moves.push(chess_move);
         }
     }

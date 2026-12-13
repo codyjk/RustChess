@@ -200,7 +200,13 @@ impl UciProtocol {
                         let info = self.search_info(nodes_before, &uci_move);
                         Some(format!("{info}\n{bestmove}"))
                     }
-                    Err(e) => Some(UciResponseFormatter::format_error(&format!("{e:?}"))),
+                    // A GUI waits for `bestmove` after `go`. Without it, the engine loses on time.
+                    // `0000` is the UCI null move: the engine has no move to play.
+                    Err(e) => Some(format!(
+                        "{}\n{}",
+                        UciResponseFormatter::format_error(&format!("{e:?}")),
+                        UciResponseFormatter::format_bestmove_response("0000")
+                    )),
                 }
             }
 
@@ -649,6 +655,61 @@ mod tests {
             fen: None,
             moves: vec![],
         }
+    }
+
+    fn position(fen: &str, moves: &[&str]) -> UciCommand {
+        UciCommand::Position {
+            fen: Some(fen.to_string()),
+            moves: moves.iter().map(|m| (*m).to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn test_plays_en_passant_capture_of_checking_pawn() {
+        // From an engine match: f2f4 gives check, and g4f3 (en passant) is the only legal move.
+        // The engine found no move, printed no bestmove, and lost on time.
+        let mut protocol = UciProtocol::new();
+        set_option(&mut protocol, "OwnBook", "false");
+        protocol.execute_command(position("5Q2/3R4/8/3Bk3/1p3Pp1/2P5/8/2K5 b - f3 0 46", &[]));
+        let response = protocol
+            .execute_command(go_cmd(
+                None,
+                None,
+                Some(3502),
+                Some(3940),
+                Some(80),
+                Some(80),
+                false,
+            ))
+            .unwrap();
+        assert_eq!(response.lines().last(), Some("bestmove g4f3"), "{response}");
+    }
+
+    #[test]
+    fn test_position_accepts_en_passant_evasion_in_move_list() {
+        let mut protocol = UciProtocol::new();
+        let response = protocol.execute_command(position(
+            "5Q2/3R4/8/3Bk3/1p3Pp1/2P5/8/2K5 b - f3 0 46",
+            &["g4f3"],
+        ));
+        assert!(response.is_none(), "{response:?}");
+        assert_eq!(
+            protocol.engine.board().to_fen(),
+            "5Q2/3R4/8/3Bk3/1p6/2P2p2/8/2K5 w - - 0 47"
+        );
+    }
+
+    #[test]
+    fn test_go_without_legal_moves_prints_null_bestmove() {
+        // Black is checkmated. A GUI does not send go here, but if it does, it must get a
+        // bestmove, or it waits until the clock runs out.
+        let mut protocol = UciProtocol::new();
+        set_option(&mut protocol, "OwnBook", "false");
+        protocol.execute_command(position("R5k1/5ppp/8/8/8/8/8/6K1 b - - 0 1", &[]));
+        let response = protocol
+            .execute_command(go_cmd(Some(2), None, None, None, None, None, false))
+            .unwrap();
+        assert_eq!(response.lines().last(), Some("bestmove 0000"), "{response}");
     }
 
     #[test]

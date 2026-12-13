@@ -136,11 +136,17 @@ impl Board {
     }
 
     pub fn set_turn(&mut self, turn: Color) -> Color {
-        self.turn = turn;
+        if turn != self.turn {
+            self.toggle_turn();
+        }
         turn
     }
 
+    /// Makes `target_square` the en passant target. The hash includes only the current target, so
+    /// this removes the key of the previous target and adds the key of the new one.
     pub fn push_en_passant_target(&mut self, target_square: Option<Square>) -> Option<Square> {
+        self.position_info
+            .update_zobrist_hash_toggle_en_passant_target(self.peek_en_passant_target());
         self.position_info
             .update_zobrist_hash_toggle_en_passant_target(target_square);
         self.move_info.push_en_passant_target(target_square)
@@ -150,10 +156,13 @@ impl Board {
         self.move_info.peek_en_passant_target()
     }
 
+    /// Restores the previous en passant target, and its key in the hash.
     pub fn pop_en_passant_target(&mut self) -> Option<Square> {
         let target_square = self.move_info.pop_en_passant_target();
         self.position_info
             .update_zobrist_hash_toggle_en_passant_target(target_square);
+        self.position_info
+            .update_zobrist_hash_toggle_en_passant_target(self.peek_en_passant_target());
         target_square
     }
 
@@ -186,12 +195,22 @@ impl Board {
         new_rights
     }
 
-    pub fn increment_fullmove_clock(&mut self) -> FullmoveNumber {
-        self.move_info.increment_fullmove_clock()
+    /// Counts a move by `mover`. The fullmove number goes up after each move by Black.
+    pub fn increment_fullmove_clock(&mut self, mover: Color) -> FullmoveNumber {
+        if mover == Color::Black {
+            self.move_info.increment_fullmove_clock()
+        } else {
+            self.fullmove_clock()
+        }
     }
 
-    pub fn decrement_fullmove_clock(&mut self) -> FullmoveNumber {
-        self.move_info.decrement_fullmove_clock()
+    /// Undoes the count of a move by `mover`.
+    pub fn decrement_fullmove_clock(&mut self, mover: Color) -> FullmoveNumber {
+        if mover == Color::Black {
+            self.move_info.decrement_fullmove_clock()
+        } else {
+            self.fullmove_clock()
+        }
     }
 
     pub fn set_fullmove_clock(&mut self, clock: FullmoveNumber) -> FullmoveNumber {
