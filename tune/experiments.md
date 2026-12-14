@@ -14,7 +14,6 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 | Texel tuning of all evaluation weights | `texel` | tuner written, needs data |
 | Killer moves for quiet moves only (history is already quiet only) | `exp/quiet-killers` | written |
 | Mate scores: one convention (`MATE - ply`), and TT scores relative to the node | `exp/mate-scores` | written |
-| Quiescence search in check: search all evasions, no stand pat | `exp/qsearch-evasions` | written |
 | Order losing captures (SEE < 0) after the quiet moves | | |
 | Score each move one time for each node, not in each `pick_next` comparison | | |
 | LMR: reduce less at PV nodes and for killers, more for moves with a bad history | | |
@@ -34,3 +33,4 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 | En passant capture of a checking pawn, and the hash fixes | +8.2 Elo, no regression |
 | SEE: skip losing captures in the quiescence search | +36.9 Elo |
 | Repetition detection in the search path | +14.5 Elo |
+| Quiescence search in check: all evasions, no stand pat | -13.7 Elo, rejected |
