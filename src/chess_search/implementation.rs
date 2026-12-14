@@ -12,7 +12,7 @@ use crate::board::Board;
 use crate::board::error::BoardError;
 use crate::chess_move::chess_move::ChessMove;
 use crate::move_generator::{ChessMoveList, MoveGenerator as ChessMoveGen};
-use crate::{evaluate, move_generator};
+use crate::{evaluate, move_generator, tunable};
 
 impl GameState for Board {
     #[inline]
@@ -147,9 +147,9 @@ impl Evaluator<Board> for ChessEvaluator {
     #[inline]
     fn rfp_margin(&self, depth: u8) -> Option<i16> {
         match depth {
-            1 => Some(200),
-            2 => Some(500),
-            3 => Some(900),
+            1 => Some(tunable::rfp_margin_1() as i16),
+            2 => Some(tunable::rfp_margin_2() as i16),
+            3 => Some(tunable::rfp_margin_3() as i16),
             _ => None,
         }
     }
@@ -162,9 +162,9 @@ impl Evaluator<Board> for ChessEvaluator {
     #[inline]
     fn lmp_threshold(&self, depth: u8) -> Option<usize> {
         match depth {
-            1 => Some(4),
-            2 => Some(7),
-            3 => Some(12),
+            1 => Some(tunable::lmp_moves_1() as usize),
+            2 => Some(tunable::lmp_moves_2() as usize),
+            3 => Some(tunable::lmp_moves_3() as usize),
             _ => None,
         }
     }

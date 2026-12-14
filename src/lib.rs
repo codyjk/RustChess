@@ -20,4 +20,5 @@ pub mod move_generator;
 pub mod prelude;
 pub mod tools;
 pub mod tui;
+pub mod tunable;
 pub mod uci;

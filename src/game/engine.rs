@@ -16,15 +16,9 @@ use crate::book::{Book, BookMove};
 use crate::chess_move::algebraic_notation::enumerate_candidate_moves_with_algebraic_notation;
 use crate::chess_move::chess_move::ChessMove;
 use crate::chess_search::search_best_move_with_contempt;
-use crate::evaluate;
 use crate::input_handler::MoveInput;
 use crate::move_generator::{self, GameEnding, MoveGenerator};
-
-/// Contempt factor magnitude in centipawns. The engine scores draws as slightly
-/// worse than neutral to prefer playing on. The sign is flipped based on the
-/// engine's color: White (maximizer) gets `-CONTEMPT_VALUE`, Black (minimizer)
-/// gets `+CONTEMPT_VALUE`, so draws are always unattractive to the searching side.
-const CONTEMPT_VALUE: i16 = 25;
+use crate::{evaluate, tunable};
 
 /// Core engine state and configuration
 #[derive(Clone)]
@@ -550,11 +544,14 @@ impl Engine {
         self.search_context.search_depth()
     }
 
+    /// The score of a draw by repetition, from White's point of view. The engine scores draws as
+    /// slightly worse than neutral to prefer playing on: White (maximizer) gets
+    /// `-tunable::contempt()`, Black (minimizer) gets `+tunable::contempt()`.
     fn contempt(&self) -> i16 {
         if self.state.board.turn().maximize_score() {
-            -CONTEMPT_VALUE // White searching: draws score slightly negative (bad for White)
+            -(tunable::contempt() as i16) // White searching: draws score slightly negative (bad for White)
         } else {
-            CONTEMPT_VALUE // Black searching: draws score slightly positive (bad for Black)
+            tunable::contempt() as i16 // Black searching: draws score slightly positive (bad for Black)
         }
     }
 

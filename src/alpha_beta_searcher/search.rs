@@ -83,6 +83,7 @@ use super::killer_moves::KillerMovesManager;
 use super::mate_score::{MATE_SCORE, mate_at_ply};
 use super::transposition_table::{BoundType, TranspositionTable};
 use super::{Evaluator, GameMove, GameState, MoveCollection, MoveGenerator, MoveOrderer};
+use crate::tunable;
 
 #[derive(Error, Debug)]
 pub enum SearchError {
@@ -125,7 +126,7 @@ impl SearchConfig {
     /// Used between depth iterations -- if true, don't start the next depth.
     fn soft_time_exceeded(&self) -> bool {
         if let (Some(limit), Some(start)) = (self.time_limit, self.start_time) {
-            start.elapsed() > limit / 2
+            start.elapsed() > limit * tunable::soft_time_percent() as u32 / 100
         } else {
             false
         }
@@ -135,7 +136,7 @@ impl SearchConfig {
     /// Used during search to abort mid-depth.
     fn hard_time_exceeded(&self) -> bool {
         if let (Some(limit), Some(start)) = (self.time_limit, self.start_time) {
-            start.elapsed() > limit * 4 / 5
+            start.elapsed() > limit * tunable::hard_time_percent() as u32 / 100
         } else {
             false
         }
@@ -718,7 +719,7 @@ where
         i16::MAX
     };
 
-    const ASPIRATION_WINDOW: i16 = 50;
+    let aspiration_window = tunable::aspiration_window() as i16;
 
     // The deepest iteration that completed. A timed search can stop before `target_depth`.
     let mut completed_depth = 0;
@@ -762,8 +763,8 @@ where
         let (mut window_alpha, mut window_beta) =
             if depth >= 4 && best_score > -MATE_SCORE + 100 && best_score < MATE_SCORE - 100 {
                 (
-                    best_score.saturating_sub(ASPIRATION_WINDOW),
-                    best_score.saturating_add(ASPIRATION_WINDOW),
+                    best_score.saturating_sub(aspiration_window),
+                    best_score.saturating_add(aspiration_window),
                 )
             } else {
                 (i16::MIN, i16::MAX)
@@ -1385,7 +1386,8 @@ where
     // Null Move Pruning: if passing still causes a beta cutoff, prune the subtree.
     // Adaptive reduction: R=3 at depth >= 6, R=2 otherwise.
     if allow_null_move && depth >= 3 && !skip_speculative_pruning {
-        let null_move_reduction: u8 = if depth >= 6 { 3 } else { 2 };
+        let deep = i32::from(depth) >= tunable::nmp_deep_depth();
+        let null_move_reduction = (tunable::nmp_reduction() + i32::from(deep)) as u8;
         context.increment_null_move_attempts();
         state.apply_null_move();
         let null_score = alpha_beta_minimax(
@@ -1440,7 +1442,7 @@ where
     // Razoring: at depth 1, if static eval is far below alpha, drop to qsearch.
     // Only when not in check. Conservative margin to avoid missing tactics.
     if !skip_speculative_pruning && depth == 1 {
-        let razor_margin = 300_i16;
+        let razor_margin = tunable::razor_margin() as i16;
         let eval =
             static_eval.unwrap_or_else(|| mate_at_ply(evaluator.evaluate(state, depth), ply));
         if maximizing_player && eval + razor_margin < alpha {
@@ -1585,7 +1587,9 @@ where
             let do_lmr = depth >= 3 && move_count > 3 && !is_tactical && !in_check;
             let reduction = if do_lmr {
                 // Logarithmic reduction: deeper depths and later moves get larger reductions.
-                let r = 1.0 + f64::from(depth).ln() * (move_count as f64).ln() / 2.0;
+                let r = f64::from(tunable::lmr_base()) / 100.0
+                    + f64::from(depth).ln() * (move_count as f64).ln()
+                        / (f64::from(tunable::lmr_divisor()) / 100.0);
                 // Clamp: at least 1, at most depth-2 (always search at least 1 ply).
                 (r.floor() as u8).clamp(1, depth.saturating_sub(2).max(1))
             } else {

@@ -44,6 +44,8 @@ missing_crate_level_docs = "warn"
 [features]
 default = []
 instrumentation = ["tracing", "tracing-subscriber"]
+# Search constants as UCI options, for SPSA tuning (see src/tunable).
+tune = []
 
 [dependencies]
 regex = { version = "1.5", default-features = false, features = ["std", "unicode", "unicode-case"] }

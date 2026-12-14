@@ -17,7 +17,12 @@ impl UciResponseFormatter {
     }
 
     /// Format an `option` line for an integer option.
-    pub fn format_spin_option(name: &str, default: usize, min: usize, max: usize) -> String {
+    pub fn format_spin_option(
+        name: &str,
+        default: impl std::fmt::Display,
+        min: impl std::fmt::Display,
+        max: impl std::fmt::Display,
+    ) -> String {
         format!("option name {name} type spin default {default} min {min} max {max}")
     }
 

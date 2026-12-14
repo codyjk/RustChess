@@ -14,6 +14,7 @@ use crate::board::Board;
 use crate::board::color::Color;
 use crate::board::piece::Piece;
 use crate::game::engine::{Engine, EngineConfig};
+use crate::tunable;
 
 /// Current state of the UCI protocol
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -40,7 +41,8 @@ fn default_threads() -> usize {
 
 /// Returns the `option` lines of the `uci` response.
 fn option_lines() -> Vec<String> {
-    vec![
+    #[cfg_attr(not(feature = "tune"), allow(unused_mut))]
+    let mut lines = vec![
         UciResponseFormatter::format_spin_option(
             "Hash",
             DEFAULT_TT_SIZE_MB,
@@ -49,7 +51,13 @@ fn option_lines() -> Vec<String> {
         ),
         UciResponseFormatter::format_spin_option("Threads", default_threads(), 1, MAX_THREADS),
         UciResponseFormatter::format_check_option("OwnBook", true),
-    ]
+    ];
+    // With the `tune` feature, a tuner can set each search constant.
+    #[cfg(feature = "tune")]
+    lines.extend(tunable::TUNABLES.iter().map(|&(name, default, min, max)| {
+        UciResponseFormatter::format_spin_option(name, default, min, max)
+    }));
+    lines
 }
 
 /// Parses the value of a spin option, and checks that it is in `range`.
@@ -85,11 +93,11 @@ fn side_to_move_score(white_score: i16, turn: Color) -> i16 {
 
 /// Calculate time allocation for a single move.
 ///
-/// Uses `time_remaining / 30 + increment * 80%`, clamped to not exceed
-/// `time_remaining - 50ms` safety margin.
+/// Uses `time_remaining / time_divisor + increment * time_increment_percent / 100` (30 and 80 by
+/// default), clamped to not exceed `time_remaining - 50ms` safety margin.
 fn allocate_time(time_remaining_ms: u64, increment_ms: u64) -> u64 {
-    let base = time_remaining_ms / 30;
-    let inc_bonus = increment_ms * 4 / 5;
+    let base = time_remaining_ms / tunable::time_divisor() as u64;
+    let inc_bonus = increment_ms * tunable::time_increment_percent() as u64 / 100;
     let budget = base + inc_bonus;
     let safety_margin = 50;
     let max_allowed = time_remaining_ms.saturating_sub(safety_margin);
@@ -302,6 +310,16 @@ impl UciProtocol {
                 Some("false") => self.engine.set_use_book(false),
                 _ => return Err(format!("OwnBook must be true or false, not {value:?}")),
             },
+            #[cfg(feature = "tune")]
+            _ if tunable::TUNABLES
+                .iter()
+                .any(|(tunable, ..)| tunable.eq_ignore_ascii_case(name)) =>
+            {
+                let value: i32 = value
+                    .and_then(|v| v.trim().parse().ok())
+                    .ok_or_else(|| format!("{name} needs an integer value, not {value:?}"))?;
+                tunable::set_tunable(name, value);
+            }
             _ => return Err(format!("Unknown option: {name}")),
         }
         Ok(())
