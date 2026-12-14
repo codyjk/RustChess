@@ -43,3 +43,4 @@ revisions. `gauntlet.tsv` has all results.
 | Date | Revision | Rating |
 | --- | --- | --- |
 | 2026-12-14 | main 4df1ff9 | 2291 +/- 32 |
+| 2026-12-14 | main 56082c4 (Texel, SPSA) | 2414 +/- 25 |
