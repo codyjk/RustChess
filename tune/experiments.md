@@ -12,7 +12,6 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 | --- | --- | --- |
 | Evaluation refactor: one weight table, one taper (prerequisite for Texel) | `texel` | tested, bench 3403905 |
 | Texel tuning of all evaluation weights | `texel` | tuner written, needs data |
-| Killer moves for quiet moves only (history is already quiet only) | `exp/quiet-killers` | written |
 | Order losing captures (SEE < 0) after the quiet moves | | |
 | Score each move one time for each node, not in each `pick_next` comparison | | |
 | LMR: reduce less at PV nodes and for killers, more for moves with a bad history | | |
@@ -34,3 +33,4 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 | Repetition detection in the search path | +14.5 Elo |
 | Quiescence search in check: all evasions, no stand pat | -13.7 Elo, rejected |
 | Mate scores: one convention, TT scores relative to the node | +1.5 Elo, no regression |
+| Killer moves for quiet moves only | -22.8 Elo, rejected |
