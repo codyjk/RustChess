@@ -15,7 +15,6 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 | LMR: reduce less at PV nodes and for killers, more for moves with a bad history | | |
 | Counter-move heuristic | | |
 | Time management: more time when the best move changes between iterations | | |
-| SPSA of the search constants (RFP, futility, LMP, null move, aspiration, LMR) | | |
 | Rook and queen mobility, king attacks by all pieces (tune with Texel) | | |
 
 ## Done
@@ -33,6 +32,7 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 | Mate scores: one convention, TT scores relative to the node | +1.5 Elo, no regression |
 | Killer moves for quiet moves only | -22.8 Elo, rejected |
 | Texel tuning of all evaluation weights (one weight table, L2 regularization) | +34.3 Elo |
+| SPSA of 12 search constants (null move, LMP, RFP, LMR, razoring, aspiration) | +123.2 Elo |
 
 ## Rating
 
