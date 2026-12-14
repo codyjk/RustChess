@@ -305,8 +305,9 @@ The hook is `.githooks/pre-commit`. `make setup` installs it. It runs `make lint
 - `taplo fmt --check` - Verify TOML formatting (configured in `.taplo.toml`)
 - `cargo clippy --workspace ... -D warnings` - Enforce zero warnings in all packages, including tests, with default features and with all features. `[workspace.lints]` in the root `Cargo.toml` sets the extra lints.
 - `typos` - Check spelling (configured in `_typos.toml`)
-- `scripts/check-orphans.sh` - Find source files that no module declares
-- `scripts/check-module-docs.sh` - Check that each source file starts with a `//!` doc
+- `scripts/check_orphans.py` - Find source files that no module declares
+- `scripts/check_module_docs.py` - Check that each source file starts with a `//!` doc
+- `ruff format --check`, `ruff check`, and `mypy` (strict) - Check the format, the lint, and the types of the Python scripts
 
 If a check fails, git rejects the commit. Fix the issues, then commit again.
 
@@ -335,13 +336,13 @@ A change to the search or the evaluation can make the engine stronger or weaker.
 
 ### SPRT Matches
 
-1. Run `make tune-setup` one time. It builds [fastchess](https://github.com/Disservin/fastchess) and downloads the `8moves_v3` opening book into git-ignored folders below `tune/`.
+1. Run `make tune-setup` one time. It builds [fastchess](https://github.com/Disservin/fastchess) and Stockfish, and downloads the `8moves_v3` opening book, into git-ignored folders below `tune/`.
 2. Commit the change, on a branch or on `main`.
 3. Run `make sprt CAND=<branch>`. The script builds `main` and the candidate, and plays them against each other at `8+0.08`.
 4. Wait for the result. The match uses a sequential probability ratio test (SPRT). It stops when the test accepts H1 (the candidate is at least 10 Elo stronger) or H0 (it is not stronger). To see the match while it runs, run `make sprt-status` in another terminal. It shows the score, the LLR, the search depth and speed of each engine, and the latest ledger rows.
 5. Commit the new line in `tune/ledger.tsv`.
 
-Each opening is played twice, with the colors reversed. The engines use 1 thread, a 16 MB hash table, and no opening book. Games, events, and output go to `tune/runs/<id>/`. Set `TC`, `ELO0`, `ELO1`, `GAMES`, or `CONCURRENCY` in the environment to change the match. For example, `make sprt CAND=my-branch ELO0=-5 ELO1=0` tests that a simplification does not lose strength.
+Each opening is played twice, with the colors reversed. The engines use 1 thread, a 16 MB hash table, and no opening book. Games, events, and output go to `tune/runs/<id>/`. To change the match, give options to the script in `ARGS`, for example `--tc`, `--elo0`, `--elo1`, `--games`, or `--concurrency`. For example, `make sprt CAND=my-branch ARGS="--elo0 -5 --elo1 0"` tests that a simplification does not lose strength. `tune/sprt.py --help` lists all options.
 
 Merge a change only when the SPRT accepts H1 and the `abnormal` column of the ledger is 0. Abnormal endings are time losses, illegal moves, and crashes. The `abnormal` column counts the games that the candidate lost in this way, and `base_abnormal` counts the base. Do not start builds during a match, because the CPU load changes the engine timing.
 

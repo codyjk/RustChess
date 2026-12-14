@@ -1,0 +1,67 @@
+# The Python scripts of the repository (tune/ and scripts/). They use only the standard library.
+# Each script is a PEP 723 script: `uv run --script` runs it, from any folder. This file holds
+# the shared tool settings and the development tools: run `uv run ruff format`, `uv run ruff
+# check`, and `uv run mypy`, or `make fmt` and `make lint`.
+
+[project]
+name = "rustchess-scripts"
+version = "0.1.0"
+description = "Match, tuning, and lint scripts for the RustChess engine"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["mypy>=1.15", "ruff>=0.11"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["tune", "scripts"]
+
+[tool.ruff.lint]
+select = [
+    "A",    # flake8-builtins
+    "B",    # flake8-bugbear
+    "C4",   # flake8-comprehensions
+    "D",    # pydocstyle
+    "E",    # pycodestyle errors
+    "F",    # Pyflakes
+    "FURB", # refurb
+    "I",    # isort
+    "N",    # pep8-naming
+    "PERF", # Perflint
+    "PL",   # Pylint
+    "PTH",  # flake8-use-pathlib
+    "RET",  # flake8-return
+    "RUF",  # Ruff-specific rules
+    "SIM",  # flake8-simplify
+    "UP",   # pyupgrade
+    "W",    # pycodestyle warnings
+]
+ignore = [
+    "D105",    # magic methods need no docstring
+    "PLR2004", # magic values in comparisons: the scripts compare with literal counts and limits
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.pylint]
+max-args = 8
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["tune/*.py", "scripts/*.py"]
+mypy_path = "tune"
+
+# For editors that use Pyright. The scripts in tune/ import the shared module tune/harness.py.
+[tool.pyright]
+include = ["tune/*.py", "scripts/*.py"]
+extraPaths = ["tune"]
+pythonVersion = "3.13"
+venvPath = "."
+venv = ".venv"

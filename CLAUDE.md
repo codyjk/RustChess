@@ -29,6 +29,7 @@ make miri             # concurrent transposition table test under Miri; fails no
 make tune-setup       # One-time: build fastchess and download the opening book (git-ignored tune/ folders)
 make sprt             # SPRT match of CAND (default HEAD) against BASE (default main) with fastchess
 make sprt-status      # Live view of the latest match: score, LLR, engine speed, ledger (tune/status.py)
+make gauntlet         # Rating estimate of CAND against Stockfish UCI_Elo levels (tune/gauntlet.py, tune/gauntlet.tsv)
 ```
 
 The toolchain is pinned in `rust-toolchain.toml`. CI runs `.github/workflows/ci.yml`.
@@ -78,6 +79,7 @@ Three-layer design separating generic search from chess-specific logic:
 - **Max line width**: 100 characters. `make fmt` also wraps comments at 100 columns.
 - **Edition**: 2024 (all 3 packages; `rustfmt.toml` uses the same edition)
 - **Pre-commit hook**: `.githooks/pre-commit` runs `make lint`. `make setup` installs it.
+- **Scripts**: write scripts in Python, not shell, unless shell is required (the git hook is a shell shim because git runs it directly). Each script is a PEP 723 script with the shebang `#!/usr/bin/env -S uv run --script` and only standard library imports. The root `pyproject.toml` holds the ruff and mypy settings and the dev tools (`uv sync`). Use type hints everywhere (mypy strict), Google docstrings, `argparse` for options, `pathlib`, `subprocess.run(..., check=True)`, dataclasses for records, `logging` for progress messages on stderr, and `print` only for data output. Shared code for `tune/` goes in `tune/harness.py`. `make fmt` formats with ruff, and `make lint` runs `ruff check` and `mypy`.
 
 ## Performance Testing
 
@@ -91,7 +93,7 @@ Use depth 4-5 for iteration; depth 6+ for final validation only. Position counts
 
 `chess dev bench` prints a node count signature (fixed positions, depth 10, 1 thread, empty TT for each position). A change that keeps the node count does not change how the engine plays. Put `Bench: <nodes>` in the commit message of each change to the search or the evaluation.
 
-Elo changes need a match. `make sprt CAND=<rev>` plays the revision against `main` at `8+0.08` with 1 thread and no book, and stops when the SPRT accepts H1 (+10 Elo or more) or H0. `tune/sprt.sh` lists the settings (`TC`, `ELO0`, `ELO1`, `GAMES`, `CONCURRENCY`). Each match adds a line to `tune/ledger.tsv`; commit that file. Merge an Elo change only when the SPRT accepts H1 and the `abnormal` column is 0. That column counts the candidate's time losses, illegal moves, and crashes; `base_abnormal` counts the base. Do not start cargo builds during a match, because the CPU load changes the engine timing.
+Elo changes need a match. `make sprt CAND=<rev>` plays the revision against `main` at `8+0.08` with 1 thread and no book, and stops when the SPRT accepts H1 (+10 Elo or more) or H0. `tune/sprt.py --help` lists the options (`--tc`, `--elo0`, `--elo1`, `--games`, `--concurrency`); `make sprt` passes them in `ARGS`. Each match adds a line to `tune/ledger.tsv`; commit that file. Merge an Elo change only when the SPRT accepts H1 and the `abnormal` column is 0. That column counts the candidate's time losses, illegal moves, and crashes; `base_abnormal` counts the base. Do not start cargo builds during a match, because the CPU load changes the engine timing.
 
 Puzzle solve rates measure eval quality (not latency):
 

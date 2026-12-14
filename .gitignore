@@ -13,3 +13,6 @@
 /tune/target/
 /tune/worktrees/
 /tune/runs/
+/tune/data/
+__pycache__/
+/.venv/

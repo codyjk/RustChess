@@ -44,6 +44,9 @@ jobs:
           echo "867534ddb678abca7f214bc4706ead0922bd5252ffe8035fc227013f66c8b214  /tmp/vale.tar.gz" \
             | sha256sum -c -
           sudo tar -xzf /tmp/vale.tar.gz -C /usr/local/bin vale
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Python tools
+        run: uv sync --locked
       - name: Lint
         run: make lint
       - name: API docs

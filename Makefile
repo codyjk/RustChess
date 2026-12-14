@@ -1,6 +1,6 @@
 .PHONY: help setup toolchains test-toolchains coverage mutants miri install build dev test \
 	nextest perft deps docs links modules typos emdash rustdoc bench fmt fmt-check clippy clean \
-	clean-cache watch play search-bench profile lint pre-commit ci info tune-setup sprt sprt-status perft-suite
+	clean-cache watch play search-bench profile lint pre-commit ci info tune-setup sprt sprt-status gauntlet perft-suite python-lint
 
 # Build for the CPU of this machine. CI sets NATIVE_FLAGS to empty, because a cached
 # native binary can fail on a runner with a different CPU.
@@ -34,6 +34,7 @@ setup: toolchains test-toolchains ## Install the toolchains, the cargo tools, an
 	else \
 		cargo install --locked $(CARGO_TOOLS); \
 	fi
+	uv sync
 	git config core.hooksPath .githooks
 
 toolchains: ## Install the stable toolchain from rust-toolchain.toml and the pinned nightly
@@ -107,13 +108,16 @@ links: ## Check all links in the docs, including external links (needs network)
 bench: ## Run the criterion micro-benchmarks
 	cargo bench
 
-fmt: ## Format Rust code in all packages (with nightly import grouping) and TOML files
+fmt: ## Format Rust code in all packages (with nightly import grouping), TOML files, and Python scripts
 	cargo +$(NIGHTLY) fmt --all -- $(RUSTFMT_NIGHTLY_OPTIONS)
 	RUST_LOG=warn taplo fmt
+	uv run ruff check --select I --fix --quiet
+	uv run ruff format --quiet
 
-fmt-check: ## Check the format of Rust code and TOML files
+fmt-check: ## Check the format of Rust code, TOML files, and Python scripts
 	cargo +$(NIGHTLY) fmt --all -- --check $(RUSTFMT_NIGHTLY_OPTIONS)
 	RUST_LOG=warn taplo fmt --check
+	uv run ruff format --check --quiet
 
 clippy: ## Run clippy on the workspace, with default features and with all features
 	cargo clippy --workspace --lib --bins --tests -- -D warnings
@@ -128,10 +132,14 @@ emdash: ## Fail if any tracked text file contains an em dash (U+2014)
 	fi
 
 modules: ## Check for orphan source files, and for a module doc in each source file
-	./scripts/check-orphans.sh
-	./scripts/check-module-docs.sh
+	scripts/check_orphans.py
+	scripts/check_module_docs.py
 
-lint: fmt-check clippy typos emdash modules ## Run format checks, clippy, spelling, em dash, orphan, and module doc checks
+python-lint: ## Lint the Python scripts (ruff) and check their types (mypy, strict)
+	uv run ruff check
+	uv run mypy
+
+lint: fmt-check clippy typos emdash modules python-lint ## Run format checks, clippy, spelling, em dash, orphan, module doc, and Python checks
 
 clean: ## Clean build artifacts
 	cargo clean
@@ -156,19 +164,23 @@ PROFILE_DEPTH ?= 13
 profile: build ## Profile the search and the evaluation (dev bench) with samply (opens the Firefox Profiler)
 	samply record ./target/release/chess dev bench --depth $(PROFILE_DEPTH)
 
-tune-setup: ## Install fastchess and the opening book for Elo tests (in git-ignored tune/ folders)
-	tune/setup.sh
+tune-setup: ## Install fastchess, the opening book, and Stockfish for Elo tests (in git-ignored tune/ folders)
+	tune/install_tools.py
 
-# The revisions for `make sprt`. Settings such as TC and GAMES go to tune/sprt.sh in the
-# environment, for example `make sprt CAND=my-branch TC=10+0.1`.
+# The revisions for `make sprt` and `make gauntlet`. ARGS goes to the script, for example
+# `make sprt CAND=my-branch ARGS="--tc 10+0.1"`. Run a script with --help for its options.
 BASE ?= main
 CAND ?= HEAD
+ARGS ?=
 
 sprt: ## SPRT match of CAND (default HEAD) against BASE (default main); adds a line to tune/ledger.tsv
-	tune/sprt.sh $(BASE) $(CAND)
+	tune/sprt.py $(ARGS) $(BASE) $(CAND)
 
 sprt-status: ## Show the latest SPRT match, and refresh it every 10 seconds (Ctrl-C to stop)
 	tune/status.py --watch 10
+
+gauntlet: ## Estimate the rating of CAND (default HEAD) with games against Stockfish levels; adds lines to tune/gauntlet.tsv
+	tune/gauntlet.py $(ARGS) $(CAND)
 
 pre-commit: lint test ## Run pre-commit checks
 

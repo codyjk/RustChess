@@ -3,7 +3,7 @@
 The ideas for the Elo hill-climb, in order of priority. Each idea gets its own branch
 (`exp/<name>`), passes the gates (`make test`, `make perft-suite`, `make lint`, a new bench
 count), and plays an SPRT against `main` with `make sprt CAND=exp/<name>`. A correctness fix uses
-the bounds `ELO0=-10 ELO1=0`. Other changes use the default bounds `[0, 10]`. `ledger.tsv` has the
+the bounds `--elo0 -10 --elo1 0`. Other changes use the default bounds `[0, 10]`. `ledger.tsv` has the
 results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal endings.
 
 ## Queue
