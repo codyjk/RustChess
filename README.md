@@ -147,36 +147,65 @@ Builds with `--features instrumentation` also print the board clone and `MoveGen
 
 This is a pure depth-first search of all possible positions - no pruning is applied.
 
-In real games, the engine uses [alpha-beta pruning](https://en.wikipedia.org/wiki/Alpha–beta_pruning) to find the best move. Alpha-beta pruning uses the evaluation function to skip branches of the search tree. From the starting position, the engine reaches **depth 10 in less than 1 second**.
+### Search
 
-For gameplay performance on curated positions, use the `dev search-bench` command:
+In real games, the engine uses [alpha-beta pruning](https://en.wikipedia.org/wiki/Alpha–beta_pruning) to find the best move. Alpha-beta pruning uses the evaluation function to skip branches of the search tree. On an Apple M5, the engine searches about 1.7 million nodes per second on 1 thread.
+
+The `dev bench` command is the search benchmark. It searches 12 fixed positions to depth 10, with 1 thread and an empty transposition table for each position:
+
+```console
+$ chess dev bench
+Position  1/12:       121207 nodes  rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
+Position  2/12:       409898 nodes  rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R w KQkq - 0 6
+Position  3/12:       635636 nodes  r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 0 5
+Position  4/12:      1289858 nodes  r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1
+Position  5/12:        96091 nodes  r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1
+Position  6/12:        86153 nodes  rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8
+Position  7/12:       345289 nodes  r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10
+Position  8/12:       134802 nodes  8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1
+Position  9/12:        76535 nodes  1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1
+Position 10/12:        49449 nodes  8/pp3k2/2p5/3p4/3P4/2P5/PP3K2/8 w - - 0 1
+Position 11/12:         2084 nodes  8/k7/3p4/p2P1p2/P2P1P2/8/8/K7 w - - 0 1
+Position 12/12:        82535 nodes  8/5pk1/6p1/3B4/8/5PK1/6P1/2b5 w - - 0 1
+
+Total time (ms) : 1605
+Nodes searched  : 3329537
+Nodes/second    : 2074092
+```
+
+The node count is the same on each run and on each build. If a change keeps the node count, the engine plays the same moves, and only the time can change. The time and the speed vary by hardware. For the best performance, use the release build. The `[profile.release]` section of [Cargo.toml](./Cargo.toml) sets its compiler optimizations.
+
+The `dev search-bench` command shows the result for each position, and it can also use the parallel search:
 
 ```console
 $ chess dev search-bench --depth 6
-======================================================================
-Alpha-Beta Performance Benchmark (depth: 6, parallel: false)
-======================================================================
-...
-======================================================================
-SUMMARY
-----------------------------------------------------------------------
-  Total nodes:         514,065
-  Total time:             0.50s
-  Avg speed:              1025k nodes/s
-======================================================================
+SEARCH_Position  1/12:       121207 nodes  rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
+Position  2/12:       409898 nodes  rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R w KQkq - 0 6
+Position  3/12:       635636 nodes  r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 0 5
+Position  4/12:      1289858 nodes  r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1
+Position  5/12:        96091 nodes  r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1
+Position  6/12:        86153 nodes  rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8
+Position  7/12:       345289 nodes  r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10
+Position  8/12:       134802 nodes  8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1
+Position  9/12:        76535 nodes  1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1
+Position 10/12:        49449 nodes  8/pp3k2/2p5/3p4/3P4/2P5/PP3K2/8 w - - 0 1
+Position 11/12:         2084 nodes  8/k7/3p4/p2P1p2/P2P1P2/8/8/K7 w - - 0 1
+Position 12/12:        82535 nodes  8/5pk1/6p1/3B4/8/5PK1/6P1/2b5 w - - 0 1
+
+Total time (ms) : 1605
+Nodes searched  : 3329537
+Nodes/second    : 2074092
 ```
 
-At depth 10 from the starting position, the engine searches ~690K nodes in 0.57s. These figures vary by hardware. For the best performance, use the release build. The `[profile.release]` section of [Cargo.toml](./Cargo.toml) sets its compiler optimizations.
+### Playing strength
 
-### Gameplay
+Speed does not show how well the engine plays. A match between two builds does. `make sprt` plays a candidate build against `main` with [fastchess](https://github.com/Disservin/fastchess). It stops when a sequential probability ratio test (SPRT) shows whether the candidate is stronger. [`tune/ledger.tsv`](./tune/ledger.tsv) records each result. [Measuring Playing Strength](./CONTRIBUTING.md#measuring-playing-strength) tells how to run a match.
 
-To measure the engine's performance in actual gameplay, use the `dev elo` command. After each set of games, the Stockfish Elo goes up or down by 25, until the engine scores about 50%. Then the command reports the rating.
+To estimate the absolute rating, use the `dev elo` command. It plays games against Stockfish, which must be installed. After each set of games, the Stockfish Elo goes up or down by 25, until the engine scores about 50%. Then the command reports the rating.
 
 ```sh
 chess dev elo --depth 6 --starting-elo 2000
 ```
-
-At alpha-beta search depth 6, you can observe the engine winning against Stockfish playing at a 2000 ELO.
 
 ## Implementation details
 
@@ -213,28 +242,30 @@ The engine employs a sophisticated combination of algorithms and optimizations t
 
 ```text
 RustChess/
+├── benches/              # criterion micro-benchmarks
 ├── common/              # Shared code between engine and precompiler
 │   └── src/bitboard/      # Bitboard and Square types
 ├── precompile/            # Build-time code generation
 │   ├── src/zobrist/      # Zobrist hash table generation
 │   ├── src/magic/        # Magic bitboard calculation
 │   └── src/book/         # Opening book generation
-└── src/                   # Main engine implementation
-    ├── prelude.rs         # Common type re-exports
-    ├── alpha_beta_searcher/  # Generic search algorithm
-    ├── chess_search/      # Chess-specific search implementations
-    ├── board/            # Board state representation
-    ├── chess_move/       # Move types and application
-    ├── move_generator/   # Legal move generation
-    ├── evaluate/         # Position evaluation
-    ├── game/             # Game loop and engine coordination
-    ├── book/             # Opening book lookup
-    ├── input_handler/    # Move input parsing
-    ├── cli/              # Command-line interface
-    ├── tools/            # Developer tools (perft, benchmarks, Elo, puzzles)
-    ├── uci/              # UCI protocol implementation
-    ├── tui/              # Terminal user interface
-    └── diagnostics/      # Memory profiling and diagnostics
+├── src/                   # Main engine implementation
+│   ├── prelude.rs         # Common type re-exports
+│   ├── alpha_beta_searcher/  # Generic search algorithm
+│   ├── chess_search/      # Chess-specific search implementations
+│   ├── board/            # Board state representation
+│   ├── chess_move/       # Move types and application
+│   ├── move_generator/   # Legal move generation
+│   ├── evaluate/         # Position evaluation
+│   ├── game/             # Game loop and engine coordination
+│   ├── book/             # Opening book lookup
+│   ├── input_handler/    # Move input parsing
+│   ├── cli/              # Command-line interface
+│   ├── tools/            # Developer tools (perft, benchmarks, Elo, puzzles)
+│   ├── uci/              # UCI protocol implementation
+│   ├── tui/              # Terminal user interface
+│   └── diagnostics/      # Memory profiling and diagnostics
+└── tune/                  # Elo match scripts (SPRT with fastchess) and the result ledger
 ```
 
 **Key directories:**

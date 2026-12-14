@@ -32,6 +32,8 @@ ROOT=$(dirname "$TUNE")
 FASTCHESS=$TUNE/tools/bin/fastchess
 BOOK=$TUNE/books/8moves_v3.pgn
 LEDGER=$TUNE/ledger.tsv
+# shellcheck source=tune/lib.sh
+source "$TUNE/lib.sh"
 
 CPUS=$(getconf _NPROCESSORS_ONLN)
 TC=${TC:-8+0.08}
@@ -51,27 +53,6 @@ for file in "$FASTCHESS" "$BOOK"; do
         exit 1
     fi
 done
-
-# Builds the revision $1 to tune/bin/<commit>, if that file does not exist. Prints the commit.
-build_revision() {
-    local commit binary worktree
-    commit=$(git -C "$ROOT" rev-parse --verify --short=12 "$1^{commit}")
-    binary=$TUNE/bin/$commit
-    if [[ ! -x $binary ]]; then
-        echo "Building $1 ($commit)..." >&2
-        worktree=$TUNE/worktrees/$commit
-        git -C "$ROOT" worktree remove --force "$worktree" 2>/dev/null || true
-        git -C "$ROOT" worktree add --quiet --detach "$worktree" "$commit"
-        # All builds share one target folder, so the dependencies compile only one time.
-        (cd "$worktree" && RUSTFLAGS="-C target-cpu=native" CARGO_TARGET_DIR="$TUNE/target" \
-            cargo build --release --locked --quiet)
-        mkdir -p "$TUNE/bin"
-        cp "$TUNE/target/release/chess" "$binary.tmp"
-        mv "$binary.tmp" "$binary"
-        git -C "$ROOT" worktree remove --force "$worktree"
-    fi
-    echo "$commit"
-}
 
 base=$(build_revision "$1")
 cand=$(build_revision "$2")
@@ -102,7 +83,7 @@ echo "Run $id: cand $2 ($cand) vs base $1 ($base), tc $TC, sprt $sprt" >&2
 # made before the Threads option use the global Rayon pool: RAYON_NUM_THREADS=1 keeps them at
 # 1 thread too.
 status=0
-(cd "$run" && RAYON_NUM_THREADS=1 "$FASTCHESS" "${args[@]}") 2>&1 | tee "$run/output.txt" ||
+(cd "$run" && RAYON_NUM_THREADS=1 $KEEP_AWAKE "$FASTCHESS" "${args[@]}") 2>&1 | tee "$run/output.txt" ||
     status=$?
 
 # Read the last summary of the output. The numbers are for CAND, the first engine.

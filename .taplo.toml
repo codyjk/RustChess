@@ -1,7 +1,7 @@
 # Configuration for the taplo TOML formatter. `make lint` checks the format.
 
 # tui_colors.toml uses a custom "key = R, G, B" format. It is not valid TOML.
-exclude = ["tui_colors.toml", "target/**"]
+exclude = ["tui_colors.toml", "target/**", "tune/**"]
 
 [formatting]
 indent_string = "    "

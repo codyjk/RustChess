@@ -1,6 +1,6 @@
 .PHONY: help setup toolchains test-toolchains coverage mutants miri install build dev test \
 	nextest perft deps docs links modules typos emdash rustdoc bench fmt fmt-check clippy clean \
-	clean-cache watch play search-bench profile lint pre-commit ci info tune-setup sprt
+	clean-cache watch play search-bench profile lint pre-commit ci info tune-setup sprt sprt-status perft-suite
 
 # Build for the CPU of this machine. CI sets NATIVE_FLAGS to empty, because a cached
 # native binary can fail on a runner with a different CPU.
@@ -65,6 +65,9 @@ perft: ## Check the perft count at depth 5
 		| grep "total positions: $(PERFT_DEPTH_5)," \
 		|| (echo "perft failed: expected $(PERFT_DEPTH_5) positions at depth 5 (build error, panic, or wrong count)" >&2; exit 1)
 
+perft-suite: ## Published perft counts and the rules oracle on 2000 random games (release, about 2 minutes)
+	cargo test --release --lib perft_tests -- --include-ignored
+
 deps: ## Check for unused dependencies, advisories, licenses, and sources
 	cargo machete
 	cargo deny check
@@ -101,7 +104,7 @@ docs: ## Lint the Markdown docs: structure, prose (Vale), and local links (needs
 links: ## Check all links in the docs, including external links (needs network)
 	lychee --no-progress $(DOCS)
 
-bench: ## Run benchmarks
+bench: ## Run the criterion micro-benchmarks
 	cargo bench
 
 fmt: ## Format Rust code in all packages (with nightly import grouping) and TOML files
@@ -147,8 +150,11 @@ play: install ## Play against engine
 search-bench: install ## Run the alpha-beta search benchmark
 	chess dev search-bench --depth 4
 
-profile: build ## Profile perft at depth 6 with samply (opens the Firefox Profiler)
-	samply record ./target/release/chess dev perft --depth 6
+# Depth of the profiled `chess dev bench`. Depth 13 takes about 10 seconds.
+PROFILE_DEPTH ?= 13
+
+profile: build ## Profile the search and the evaluation (dev bench) with samply (opens the Firefox Profiler)
+	samply record ./target/release/chess dev bench --depth $(PROFILE_DEPTH)
 
 tune-setup: ## Install fastchess and the opening book for Elo tests (in git-ignored tune/ folders)
 	tune/setup.sh
@@ -160,6 +166,9 @@ CAND ?= HEAD
 
 sprt: ## SPRT match of CAND (default HEAD) against BASE (default main); adds a line to tune/ledger.tsv
 	tune/sprt.sh $(BASE) $(CAND)
+
+sprt-status: ## Show the latest SPRT match, and refresh it every 10 seconds (Ctrl-C to stop)
+	tune/status.py --watch 10
 
 pre-commit: lint test ## Run pre-commit checks
 

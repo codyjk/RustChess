@@ -10,7 +10,7 @@ make install          # Build with native CPU opts + install (default target)
 make build            # Release build only
 make dev              # Fast dev build (unoptimized)
 make test             # Run all tests (cargo test)
-make bench            # Run benchmarks (cargo bench)
+make bench            # criterion micro-benchmarks (cargo bench); `chess dev bench` is the search benchmark
 make fmt              # nightly rustfmt (groups imports) + taplo
 make lint             # rustfmt + taplo checks, clippy (workspace, default and all features), typos, em dash check, orphan and module doc checks
 make modules          # Find .rs files that no module declares, or that have no //! doc
@@ -18,15 +18,17 @@ make rustdoc          # Build the API docs; fail on rustdoc warnings
 make docs             # markdownlint + Vale (no em dashes) + local link check on the .md files
 make links            # Check all links in the docs, including external links
 make perft            # Perft depth 5 must equal 129421093
+make perft-suite      # Published perft counts + independent rules oracle (move_generator/perft_tests.rs), release, ~2 min
 make deps             # cargo machete (unused deps) + cargo deny (advisories, bans, licenses, sources); needs network
 make pre-commit       # lint + test
 make ci               # lint + rustdoc + docs + deps + test + perft (the same checks as GitHub Actions)
-make profile          # samply CPU profile of perft depth 6
+make profile          # samply CPU profile of `chess dev bench` (search and evaluation)
 make coverage         # cargo-llvm-cov HTML report in target/llvm-cov/html
 make mutants          # cargo-mutants on the diff from main (FILE=path for one file; slow)
 make miri             # concurrent transposition table test under Miri; fails now (known data race)
 make tune-setup       # One-time: build fastchess and download the opening book (git-ignored tune/ folders)
 make sprt             # SPRT match of CAND (default HEAD) against BASE (default main) with fastchess
+make sprt-status      # Live view of the latest match: score, LLR, engine speed, ledger (tune/status.py)
 ```
 
 The toolchain is pinned in `rust-toolchain.toml`. CI runs `.github/workflows/ci.yml`.

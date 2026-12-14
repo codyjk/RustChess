@@ -44,8 +44,11 @@ chess --help
 # Run all tests
 cargo test
 
-# Run benchmarks (requires release profile)
-cargo bench
+# Run the criterion micro-benchmarks (move generation, evaluation, search parts)
+make bench
+
+# Search benchmark: fixed positions, node count signature, and nodes per second
+chess dev bench
 
 # Format code (required before commit)
 cargo fmt
@@ -55,6 +58,11 @@ make lint
 
 # Check perft at depth 5 (move generation correctness)
 make perft
+
+# Check move generation against the published perft counts of 21 test positions, and against
+# an independent rules oracle at each node of 2000 random games (release build, about 2 minutes).
+# make test runs a short version of these tests.
+make perft-suite
 
 # Check for source files that no module declares, or that have no //! doc
 make modules
@@ -86,7 +94,7 @@ make miri
 # Run the same checks as CI (lint, rustdoc, docs, deps, test, perft)
 make ci
 
-# Profile perft at depth 6 with samply
+# Profile the search and the evaluation (chess dev bench) with samply
 make profile
 ```
 
@@ -217,7 +225,7 @@ Interior nodes use incremental selection (pick-best), not a full sort. The PV mo
   - `uci.rs` - `uci`
   - `dev.rs` - `dev perft`, `dev search-bench`, `dev bench`, `dev elo`, `dev puzzles`
 - `tools/` - Code for the developer tools
-  - `position_counter.rs`, `alpha_beta_benchmark.rs`, `stockfish_elo.rs`, `puzzle_suite.rs`
+  - `position_counter.rs`, `alpha_beta_benchmark.rs`, `bench.rs`, `stockfish_elo.rs`, `puzzle_suite.rs`
 - `uci/` - UCI protocol implementation
   - `protocol.rs` - UCI protocol state machine
   - `command_parser.rs` - UCI command parsing
@@ -323,14 +331,14 @@ A change to the search or the evaluation can make the engine stronger or weaker.
 
 ### Bench Signature
 
-`chess dev bench` searches 12 fixed positions to depth 10, with 1 thread and an empty transposition table for each position. It prints the total node count. The count is the same on each run and on each build, because the build script seeds its random number generator. If a change keeps the count, the engine plays the same moves, and the change needs no match. Put the count in the commit message, for example `Bench: 9307271`.
+`chess dev bench` searches 12 fixed positions to depth 10, with 1 thread and an empty transposition table for each position. It prints the total node count. The count is the same on each run and on each build, because the build script seeds its random number generator. If a change keeps the count, the engine plays the same moves, and the change needs no match. Put the count in the commit message, for example `Bench: 3329537`.
 
 ### SPRT Matches
 
 1. Run `make tune-setup` one time. It builds [fastchess](https://github.com/Disservin/fastchess) and downloads the `8moves_v3` opening book into git-ignored folders below `tune/`.
 2. Commit the change, on a branch or on `main`.
 3. Run `make sprt CAND=<branch>`. The script builds `main` and the candidate, and plays them against each other at `8+0.08`.
-4. Wait for the result. The match uses a sequential probability ratio test (SPRT). It stops when the test accepts H1 (the candidate is at least 10 Elo stronger) or H0 (it is not stronger).
+4. Wait for the result. The match uses a sequential probability ratio test (SPRT). It stops when the test accepts H1 (the candidate is at least 10 Elo stronger) or H0 (it is not stronger). To see the match while it runs, run `make sprt-status` in another terminal. It shows the score, the LLR, the search depth and speed of each engine, and the latest ledger rows.
 5. Commit the new line in `tune/ledger.tsv`.
 
 Each opening is played twice, with the colors reversed. The engines use 1 thread, a 16 MB hash table, and no opening book. Games, events, and output go to `tune/runs/<id>/`. Set `TC`, `ELO0`, `ELO1`, `GAMES`, or `CONCURRENCY` in the environment to change the match. For example, `make sprt CAND=my-branch ELO0=-5 ELO1=0` tests that a simplification does not lose strength.
@@ -384,11 +392,13 @@ The engine includes instrumentation for tracking allocations:
 make profile
 ```
 
-This command builds a release binary and records perft at depth 6. samply then opens the result in the Firefox Profiler. It does not need `sudo` on macOS. On Linux, set `kernel.perf_event_paranoid` to 1 or lower first.
+This command builds a release binary and records `chess dev bench` at depth 13 (about 10 seconds). That workload runs the search, the evaluation, and move generation on 12 fixed positions, so each profile does the same work. samply then opens the result in the Firefox Profiler. It does not need `sudo` on macOS. On Linux, set `kernel.perf_event_paranoid` to 1 or lower first. Set `PROFILE_DEPTH` to change the depth, for example `make profile PROFILE_DEPTH=10`.
 
-The image below is an older flamegraph capture of the `pvp_benchmark` benchmark:
+To profile only move generation, record perft:
 
-![Flamegraph of the `pvp_benchmark` benchmark](./pvp_benchmark.svg)
+```bash
+samply record ./target/release/chess dev perft --depth 6
+```
 
 #### Debug Logging for Lock Contention
 
@@ -507,5 +517,6 @@ Only run comprehensive profiling (depth 6+, full CPU profiling) after you've val
 ### Performance Considerations
 
 - Always test performance changes with release builds (`cargo build --release`)
-- Use benchmarks (`cargo bench`) to measure impact of optimizations
-- The `pvp_benchmark` simulates engine-vs-engine gameplay for realistic profiling
+- Use `chess dev bench` to measure search speed. It reports nodes per second on fixed positions. If the node count is the same, compare the time.
+- Use the criterion benchmarks (`make bench`) to measure one part, such as move generation or the evaluation
+- Use `make sprt` to measure playing strength. A faster search is better only if the engine wins more games
