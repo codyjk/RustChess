@@ -1,4 +1,4 @@
-//! Developer tool commands: perft, search-bench, bench, elo, and puzzles.
+//! Developer tool commands: perft, search-bench, bench, elo, puzzles, and texel.
 
 use anyhow::Result;
 use chess::tools::alpha_beta_benchmark::{list_positions, run_alpha_beta_benchmark};
@@ -6,6 +6,7 @@ use chess::tools::bench::{DEFAULT_BENCH_DEPTH, print_bench, run_bench};
 use chess::tools::position_counter::{CountPositionsStrategy, run_count_positions};
 use chess::tools::puzzle_suite::run_puzzle_suite;
 use chess::tools::stockfish_elo::determine_stockfish_elo;
+use chess::tools::texel::{TexelOptions, run_texel};
 use clap::Subcommand;
 
 #[derive(Subcommand)]
@@ -35,6 +36,12 @@ pub(crate) enum DevCommand {
     Elo(EloArgs),
     /// Run the puzzle suite and report the solve rates.
     Puzzles(PuzzlesArgs),
+    /// Tune the evaluation weights to game results (Texel tuning), and write `weights.rs`.
+    ///
+    /// The data file has one position on each line: `FEN;result;next_move`, with the result
+    /// from White's point of view (1, 0.5, or 0). `tune/positions.py` writes it from match
+    /// games.
+    Texel(TexelArgs),
 }
 
 impl DevCommand {
@@ -45,6 +52,7 @@ impl DevCommand {
             DevCommand::Bench(args) => args.run(),
             DevCommand::Elo(args) => args.run(),
             DevCommand::Puzzles(args) => args.run(),
+            DevCommand::Texel(args) => args.run(),
         }
     }
 }
@@ -147,5 +155,41 @@ impl PuzzlesArgs {
     pub(crate) fn run(self) -> Result<()> {
         run_puzzle_suite(self.tier);
         Ok(())
+    }
+}
+
+// Options for `dev texel`.
+#[derive(clap::Args)]
+pub(crate) struct TexelArgs {
+    /// The data file: one `FEN;result;next_move` line for each position.
+    #[arg(long)]
+    data: std::path::PathBuf,
+    /// The file to write the tuned weights to.
+    #[arg(long, default_value = "src/evaluate/weights.rs")]
+    out: std::path::PathBuf,
+    /// The number of passes over the data.
+    #[arg(long, default_value_t = 1000)]
+    epochs: usize,
+    /// The Adam learning rate, in centipawns.
+    #[arg(long, default_value_t = 1.0)]
+    learning_rate: f64,
+    /// Use at most this many positions (0 means all).
+    #[arg(long, default_value_t = 0)]
+    limit: usize,
+    /// Positions from other games. With this file, the tuner keeps the weights with the
+    /// smallest error on it, and stops when that error does not improve.
+    #[arg(long)]
+    validation: Option<std::path::PathBuf>,
+}
+
+impl TexelArgs {
+    pub(crate) fn run(self) -> Result<()> {
+        let options = TexelOptions {
+            epochs: self.epochs,
+            learning_rate: self.learning_rate,
+            limit: self.limit,
+            validation: self.validation,
+        };
+        run_texel(&self.data, &self.out, &options)
     }
 }

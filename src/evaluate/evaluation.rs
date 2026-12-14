@@ -15,16 +15,12 @@ use crate::move_generator::{GameEnding, MoveGenerator, current_player_is_in_chec
 /// Avoids expensive re-creation on every `board_material_score` call.
 static EVAL_TARGETS: LazyLock<Targets> = LazyLock::new(Targets::default);
 
-use super::evaluation_tables::{
-    ADJACENT_FILES, BACKWARD_PAWN_PENALTY_EG, BACKWARD_PAWN_PENALTY_MG, BISHOP_MOBILITY_EG,
-    BISHOP_MOBILITY_MG, BISHOP_PAIR_BONUS_EG, BISHOP_PAIR_BONUS_MG, BONUS_TABLES_EG,
-    BONUS_TABLES_MG, CONNECTED_PAWN_BONUS_EG, CONNECTED_PAWN_BONUS_MG, DOUBLED_PAWN_PENALTY,
-    FILE_MASKS, ISOLATED_PAWN_PENALTY, KING_ATTACK_UNIT_PENALTY, KING_OPEN_FILE_PENALTY,
-    KNIGHT_MOBILITY_EG, KNIGHT_MOBILITY_MG, KNIGHT_OUTPOST_BONUS_EG, KNIGHT_OUTPOST_BONUS_MG,
-    KNIGHT_OUTPOST_SUPPORTED_EG, KNIGHT_OUTPOST_SUPPORTED_MG, MATERIAL_VALUES, MAX_PHASE,
-    PASSED_PAWN_BONUS_EG, PASSED_PAWN_BONUS_MG, PAWN_SHIELD_BONUS, PHASE_WEIGHTS,
-    ROOK_ON_SEVENTH_BONUS_EG, ROOK_ON_SEVENTH_BONUS_MG, ROOK_OPEN_FILE_BONUS_EG,
-    ROOK_OPEN_FILE_BONUS_MG, ROOK_SEMI_OPEN_FILE_BONUS_EG, ROOK_SEMI_OPEN_FILE_BONUS_MG, pst_index,
+use super::evaluation_tables::{ADJACENT_FILES, FILE_MASKS, MAX_PHASE, PHASE_WEIGHTS, pst_index};
+use super::terms::{
+    BACKWARD_PAWN, BISHOP_MOBILITY, BISHOP_PAIR, CONNECTED_PAWN, DOUBLED_PAWN, ISOLATED_PAWN,
+    KING_ATTACK_UNIT, KING_OPEN_FILE, KNIGHT_MOBILITY, KNIGHT_OUTPOST, KNIGHT_OUTPOST_SUPPORTED,
+    MATERIAL, PARAM_COUNT, PASSED_PAWN, PAWN_SHIELD, PST, ROOK_ON_SEVENTH, ROOK_OPEN_FILE,
+    ROOK_SEMI_OPEN_FILE, WEIGHTS,
 };
 
 // The search changes a mate score to the score of a mate at the node's ply.
@@ -103,7 +99,7 @@ fn game_phase(board: &Board) -> u8 {
 }
 
 /// Linearly interpolates between midgame and endgame scores based on game phase.
-#[inline(always)]
+#[cfg(test)]
 fn taper(mg: i16, eg: i16, phase: u8) -> i16 {
     ((i32::from(mg) * i32::from(phase) + i32::from(eg) * i32::from(MAX_PHASE - phase))
         / i32::from(MAX_PHASE)) as i16
@@ -116,79 +112,133 @@ pub fn board_material_score(board: &Board) -> i16 {
     eval_with_targets(board, &EVAL_TARGETS)
 }
 
+/// Receives the terms of the evaluation: the index of a weight in `WEIGHTS`, and a count. White
+/// terms have positive counts, and Black terms have negative counts.
+pub(crate) trait Terms {
+    fn add(&mut self, index: usize, count: i32);
+}
+
+/// The middlegame and endgame sums of weight times count.
+#[derive(Default)]
+struct WeightedSum {
+    mg: i32,
+    eg: i32,
+}
+
+impl Terms for WeightedSum {
+    #[inline(always)]
+    fn add(&mut self, index: usize, count: i32) {
+        let weight = WEIGHTS[index];
+        self.mg += count * i32::from(weight.mg);
+        self.eg += count * i32::from(weight.eg);
+    }
+}
+
+impl WeightedSum {
+    /// Blends the sums by the game phase. The result stays far from the mate scores.
+    #[inline(always)]
+    fn blend(&self, phase: u8) -> i16 {
+        let phase = i32::from(phase);
+        let max = i32::from(MAX_PHASE);
+        let blended = (self.mg * phase + self.eg * (max - phase)) / max;
+        let limit = i32::from(WHITE_WINS / 2);
+        blended.clamp(-limit, limit) as i16
+    }
+}
+
+/// The count of each term in a position, and the game phase. The Texel tuner fits the weights
+/// to these counts.
+pub(crate) fn term_counts(board: &Board) -> (u8, [i32; PARAM_COUNT]) {
+    struct Counts([i32; PARAM_COUNT]);
+    impl Terms for Counts {
+        fn add(&mut self, index: usize, count: i32) {
+            self.0[index] += count;
+        }
+    }
+    let mut counts = Counts([0; PARAM_COUNT]);
+    add_terms(board, &EVAL_TARGETS, &mut counts);
+    (game_phase(board), counts.0)
+}
+
 /// Core evaluation function. Accepts a `&Targets` reference to avoid
 /// re-creating magic tables on each call.
 #[inline]
 fn eval_with_targets(board: &Board, targets: &Targets) -> i16 {
-    let phase = game_phase(board);
+    let mut sum = WeightedSum::default();
+    add_terms(board, targets, &mut sum);
+    sum.blend(game_phase(board))
+}
 
-    // Precompute shared bitboards used by positional eval
+/// Adds all terms of the position, for both colors.
+#[inline]
+fn add_terms<T: Terms>(board: &Board, targets: &Targets, terms: &mut T) {
     let white_pawns = board.pieces(Color::White).locate(Piece::Pawn);
     let black_pawns = board.pieces(Color::Black).locate(Piece::Pawn);
     let all_pawns = white_pawns | black_pawns;
-
-    // Material + PST
-    let white_material = player_material_score(board, Color::White, phase);
-    let black_material = player_material_score(board, Color::Black, phase);
-    let material = white_material - black_material;
-
-    // Positional terms using precomputed bitboards
-    let pawn_score = pawn_structure_eval(white_pawns, black_pawns, phase);
-    let activity = piece_activity_eval(board, all_pawns, white_pawns, black_pawns, phase);
-    let king_safety = king_safety_eval(board, targets, all_pawns, white_pawns, black_pawns, phase);
-    let mobility = mobility_eval(board, targets, phase);
-
-    material + pawn_score + activity + king_safety + mobility
+    for (color, sign, friendly_pawns, enemy_pawns) in [
+        (Color::White, 1, white_pawns, black_pawns),
+        (Color::Black, -1, black_pawns, white_pawns),
+    ] {
+        material_terms(board, color, sign, terms);
+        pawn_structure_terms(
+            friendly_pawns,
+            enemy_pawns,
+            color == Color::White,
+            sign,
+            terms,
+        );
+        piece_activity_terms(
+            board,
+            color,
+            all_pawns,
+            friendly_pawns,
+            enemy_pawns,
+            sign,
+            terms,
+        );
+        king_safety_terms(
+            board,
+            targets,
+            color,
+            all_pawns,
+            friendly_pawns,
+            sign,
+            terms,
+        );
+        mobility_terms(board, targets, color, sign, terms);
+    }
 }
 
-/// Returns the material score of the board for the given player.
+/// Material and piece-square terms.
 #[inline]
-fn player_material_score(board: &Board, color: Color, phase: u8) -> i16 {
-    let mut material: i16 = 0;
+fn material_terms<T: Terms>(board: &Board, color: Color, sign: i32, terms: &mut T) {
     let pieces = board.pieces(color);
-
     let is_white = color == Color::White;
-
     for &piece in &ALL_PIECES {
         let mut squares = pieces.locate(piece);
-        let piece_value = MATERIAL_VALUES[piece as usize];
-        let piece_idx = piece as usize;
-
+        terms.add(
+            MATERIAL + piece as usize,
+            sign * squares.count_ones() as i32,
+        );
         while !squares.is_empty() {
             let sq_index = squares.pop_lsb_as_square().index() as usize;
-            let table_index = pst_index(is_white, sq_index);
-
-            let mg_bonus = BONUS_TABLES_MG[piece_idx][table_index];
-            let eg_bonus = BONUS_TABLES_EG[piece_idx][table_index];
-            let bonus = taper(mg_bonus, eg_bonus, phase);
-
-            material += piece_value + bonus;
+            terms.add(
+                PST + piece as usize * 64 + pst_index(is_white, sq_index),
+                sign,
+            );
         }
     }
-
-    material
 }
 
-/// Evaluates pawn structure: passed pawns, doubled pawns, isolated pawns.
-/// Returns score from White's perspective.
+/// Pawn structure terms: passed, backward, connected, doubled, and isolated pawns.
 #[inline]
-fn pawn_structure_eval(white_pawns: Bitboard, black_pawns: Bitboard, phase: u8) -> i16 {
-    let white_score = pawn_structure_for_color(white_pawns, black_pawns, phase, true);
-    let black_score = pawn_structure_for_color(black_pawns, white_pawns, phase, false);
-    white_score - black_score
-}
-
-/// Evaluates pawn structure for one side.
-/// `is_white` determines rank perspective for passed pawn bonuses.
-#[inline]
-fn pawn_structure_for_color(
+fn pawn_structure_terms<T: Terms>(
     friendly_pawns: Bitboard,
     enemy_pawns: Bitboard,
-    phase: u8,
     is_white: bool,
-) -> i16 {
-    let mut score: i16 = 0;
-
+    sign: i32,
+    terms: &mut T,
+) {
     // Precompute enemy pawn attack squares for backward pawn detection.
     // White pawns attack diagonally up-left and up-right;
     // Black pawns attack diagonally down-left and down-right.
@@ -221,9 +271,7 @@ fn pawn_structure_for_color(
         if (enemy_pawns & ahead_mask).is_empty() {
             // Passed pawn -- bonus by rank from that side's perspective
             let bonus_rank = if is_white { rank } else { 7 - rank };
-            let mg = PASSED_PAWN_BONUS_MG[bonus_rank];
-            let eg = PASSED_PAWN_BONUS_EG[bonus_rank];
-            score += taper(mg, eg, phase);
+            terms.add(PASSED_PAWN + bonus_rank, sign);
         }
 
         // --- Backward pawn ---
@@ -243,7 +291,7 @@ fn pawn_structure_for_color(
                 if stop_sq < 64 {
                     let stop_bb = Bitboard(1u64 << stop_sq);
                     if stop_bb.overlaps(enemy_pawn_attacks) {
-                        score -= taper(BACKWARD_PAWN_PENALTY_MG, BACKWARD_PAWN_PENALTY_EG, phase);
+                        terms.add(BACKWARD_PAWN, sign);
                     }
                 }
             }
@@ -262,26 +310,22 @@ fn pawn_structure_for_color(
         };
         let support_zone = ADJACENT_FILES[file] & (same_rank_mask | behind_one_rank);
         if !(friendly_pawns & support_zone).is_empty() {
-            score += taper(CONNECTED_PAWN_BONUS_MG, CONNECTED_PAWN_BONUS_EG, phase);
+            terms.add(CONNECTED_PAWN, sign);
         }
     }
 
     // --- Doubled pawns + isolated pawns (per-file) ---
     for (file_idx, &file_mask) in FILE_MASKS.iter().enumerate() {
-        let count = (friendly_pawns & file_mask).count_ones();
+        let count = (friendly_pawns & file_mask).count_ones() as i32;
         if count > 1 {
-            score -= (count - 1) as i16 * DOUBLED_PAWN_PENALTY;
+            terms.add(DOUBLED_PAWN, sign * (count - 1));
         }
 
         // Isolated pawn: no friendly pawns on adjacent files
-        if !(friendly_pawns & file_mask).is_empty()
-            && (friendly_pawns & ADJACENT_FILES[file_idx]).is_empty()
-        {
-            score -= ISOLATED_PAWN_PENALTY;
+        if count > 0 && (friendly_pawns & ADJACENT_FILES[file_idx]).is_empty() {
+            terms.add(ISOLATED_PAWN, sign);
         }
     }
-
-    score
 }
 
 /// Returns a mask of all squares strictly above the given rank (0-indexed).
@@ -305,51 +349,23 @@ fn below_rank_mask(rank: usize) -> Bitboard {
     }
 }
 
-/// Evaluates piece activity: bishop pair, rook on open/semi-open file, rook on 7th.
-/// Returns score from White's perspective.
+/// Piece activity terms: bishop pair, knight outposts, rooks on open files and on the 7th rank.
 #[inline]
-fn piece_activity_eval(
-    board: &Board,
-    all_pawns: Bitboard,
-    white_pawns: Bitboard,
-    black_pawns: Bitboard,
-    phase: u8,
-) -> i16 {
-    let white_score = piece_activity_for_color(
-        board,
-        Color::White,
-        all_pawns,
-        white_pawns,
-        black_pawns,
-        phase,
-    );
-    let black_score = piece_activity_for_color(
-        board,
-        Color::Black,
-        all_pawns,
-        black_pawns,
-        white_pawns,
-        phase,
-    );
-    white_score - black_score
-}
-
-#[inline]
-fn piece_activity_for_color(
+fn piece_activity_terms<T: Terms>(
     board: &Board,
     color: Color,
     all_pawns: Bitboard,
     friendly_pawns: Bitboard,
     enemy_pawns: Bitboard,
-    phase: u8,
-) -> i16 {
-    let mut bonus: i16 = 0;
+    sign: i32,
+    terms: &mut T,
+) {
     let pieces = board.pieces(color);
     let is_white = color == Color::White;
 
     // Bishop pair
     if pieces.locate(Piece::Bishop).count_ones() >= 2 {
-        bonus += taper(BISHOP_PAIR_BONUS_MG, BISHOP_PAIR_BONUS_EG, phase);
+        terms.add(BISHOP_PAIR, sign);
     }
 
     // Knight outpost: knight on rank 4-6 (for white) / 3-5 (for black) where
@@ -373,7 +389,7 @@ fn piece_activity_for_color(
                     below_rank_mask(rank)
                 };
             if (enemy_pawns & ahead_adjacent).is_empty() {
-                bonus += taper(KNIGHT_OUTPOST_BONUS_MG, KNIGHT_OUTPOST_BONUS_EG, phase);
+                terms.add(KNIGHT_OUTPOST, sign);
                 // Extra bonus if supported by a friendly pawn (pawn on adjacent file
                 // one rank behind can defend this square)
                 // Outpost rank guarantees rank >= 3 (white) or rank <= 4 (black),
@@ -381,11 +397,7 @@ fn piece_activity_for_color(
                 let behind_rank = if is_white { rank - 1 } else { rank + 1 };
                 let support_mask = ADJACENT_FILES[file] & Bitboard(0xFFu64 << (behind_rank * 8));
                 if !(friendly_pawns & support_mask).is_empty() {
-                    bonus += taper(
-                        KNIGHT_OUTPOST_SUPPORTED_MG,
-                        KNIGHT_OUTPOST_SUPPORTED_EG,
-                        phase,
-                    );
+                    terms.add(KNIGHT_OUTPOST_SUPPORTED, sign);
                 }
             }
         }
@@ -405,60 +417,37 @@ fn piece_activity_for_color(
 
         // Rook on open file (no pawns at all)
         if (all_pawns & rook_file).is_empty() {
-            bonus += taper(ROOK_OPEN_FILE_BONUS_MG, ROOK_OPEN_FILE_BONUS_EG, phase);
+            terms.add(ROOK_OPEN_FILE, sign);
         } else if (friendly_pawns & rook_file).is_empty() {
             // Semi-open file (no friendly pawns)
-            bonus += taper(
-                ROOK_SEMI_OPEN_FILE_BONUS_MG,
-                ROOK_SEMI_OPEN_FILE_BONUS_EG,
-                phase,
-            );
+            terms.add(ROOK_SEMI_OPEN_FILE, sign);
         }
 
         // Rook on 7th rank
         let rook_bb = Bitboard(1u64 << sq);
         if rook_bb.overlaps(seventh_rank) {
-            bonus += taper(ROOK_ON_SEVENTH_BONUS_MG, ROOK_ON_SEVENTH_BONUS_EG, phase);
+            terms.add(ROOK_ON_SEVENTH, sign);
         }
     }
-
-    bonus
 }
 
-/// Evaluates king safety: pawn shield, open files near king, and attacker pressure.
-/// Scaled by game phase (matters only in middlegame).
-/// Returns score from White's perspective.
+/// King safety terms: pawn shield, open files near the king, and knights that attack the
+/// king zone. Their endgame weights are 0 now, so they count only in the middlegame.
 #[inline]
-fn king_safety_eval(
-    board: &Board,
-    targets: &Targets,
-    all_pawns: Bitboard,
-    white_pawns: Bitboard,
-    black_pawns: Bitboard,
-    phase: u8,
-) -> i16 {
-    let white_score =
-        king_safety_for_color(board, targets, Color::White, all_pawns, white_pawns, phase);
-    let black_score =
-        king_safety_for_color(board, targets, Color::Black, all_pawns, black_pawns, phase);
-    white_score - black_score
-}
-
-#[inline]
-fn king_safety_for_color(
+fn king_safety_terms<T: Terms>(
     board: &Board,
     targets: &Targets,
     color: Color,
     all_pawns: Bitboard,
     friendly_pawns: Bitboard,
-    phase: u8,
-) -> i16 {
-    let mut score: i16 = 0;
+    sign: i32,
+    terms: &mut T,
+) {
     let pieces = board.pieces(color);
 
     let king_bb = pieces.locate(Piece::King);
     if king_bb.is_empty() {
-        return 0;
+        return;
     }
     let king_sq_square = king_bb.to_square();
     let king_sq = king_sq_square.index();
@@ -493,16 +482,15 @@ fn king_safety_for_color(
         }
     };
     let limited_shield = king_files & two_ranks_ahead;
-
-    let shield_pawns = (friendly_pawns & limited_shield).count_ones() as i16;
-    score += taper(shield_pawns * PAWN_SHIELD_BONUS, 0, phase);
+    let shield_pawns = (friendly_pawns & limited_shield).count_ones() as i32;
+    terms.add(PAWN_SHIELD, sign * shield_pawns);
 
     // Open files near king penalty (check only 2-3 adjacent files)
     let start_file = king_file.saturating_sub(1);
     let end_file = if king_file < 7 { king_file + 1 } else { 7 };
     for file_mask in &FILE_MASKS[start_file..=end_file] {
         if (all_pawns & *file_mask).is_empty() {
-            score -= taper(KING_OPEN_FILE_PENALTY, 0, phase);
+            terms.add(KING_OPEN_FILE, sign);
         }
     }
 
@@ -512,7 +500,7 @@ fn king_safety_for_color(
     let king_zone = targets.piece_attacks(king_sq_square, Piece::King) | king_bb;
 
     let enemy = color.opposite();
-    let mut attack_units: i16 = 0;
+    let mut attack_units = 0;
 
     // Enemy knights attacking king zone (weight: 2) -- cheap table lookup
     let mut enemy_knights = board.pieces(enemy).locate(Piece::Knight);
@@ -522,40 +510,29 @@ fn king_safety_for_color(
             attack_units += 2;
         }
     }
-
-    score -= taper(attack_units * KING_ATTACK_UNIT_PENALTY, 0, phase);
-
-    score
+    terms.add(KING_ATTACK_UNIT, sign * attack_units);
 }
 
-/// Evaluates piece mobility: count of pseudo-legal squares for each piece.
-/// Returns score from White's perspective.
+/// Mobility terms: the squares that each knight and bishop attacks and that have no friendly
+/// piece.
 #[inline]
-fn mobility_eval(board: &Board, targets: &Targets, phase: u8) -> i16 {
-    let white = mobility_for_color(board, targets, Color::White, phase);
-    let black = mobility_for_color(board, targets, Color::Black, phase);
-    white - black
-}
-
-#[inline]
-fn mobility_for_color(board: &Board, targets: &Targets, color: Color, phase: u8) -> i16 {
+fn mobility_terms<T: Terms>(
+    board: &Board,
+    targets: &Targets,
+    color: Color,
+    sign: i32,
+    terms: &mut T,
+) {
     let occupied = board.occupied();
     let friendly = board.pieces(color).occupied();
     let mobility_squares = !friendly;
-
-    let mut score: i16 = 0;
 
     // Knights
     let mut knights = board.pieces(color).locate(Piece::Knight);
     while !knights.is_empty() {
         let sq = knights.pop_lsb_as_square();
         let attacks = targets.piece_attacks(sq, Piece::Knight) & mobility_squares;
-        let count = attacks.count_ones() as i16;
-        score += taper(
-            count * KNIGHT_MOBILITY_MG,
-            count * KNIGHT_MOBILITY_EG,
-            phase,
-        );
+        terms.add(KNIGHT_MOBILITY, sign * attacks.count_ones() as i32);
     }
 
     // Bishops
@@ -563,19 +540,122 @@ fn mobility_for_color(board: &Board, targets: &Targets, color: Color, phase: u8)
     while !bishops.is_empty() {
         let sq = bishops.pop_lsb_as_square();
         let attacks = targets.bishop_attacks(sq, occupied) & mobility_squares;
-        let count = attacks.count_ones() as i16;
-        score += taper(
-            count * BISHOP_MOBILITY_MG,
-            count * BISHOP_MOBILITY_EG,
-            phase,
-        );
+        terms.add(BISHOP_MOBILITY, sign * attacks.count_ones() as i32);
     }
 
     // Rooks and queens omitted: rook mobility is partially captured by open/semi-open
     // file bonuses in piece_activity, and queens already have high baseline mobility via
     // PSTs. Limiting mobility to knights+bishops keeps overhead low.
+}
 
-    score
+/// Test helpers: the score of one group of terms, blended by the phase, with the signatures that
+/// the tests use.
+#[cfg(test)]
+mod term_scores {
+    use super::*;
+
+    fn scored(phase: u8, add: impl FnOnce(&mut WeightedSum)) -> i16 {
+        let mut sum = WeightedSum::default();
+        add(&mut sum);
+        sum.blend(phase)
+    }
+
+    pub(super) fn player_material_score(board: &Board, color: Color, phase: u8) -> i16 {
+        scored(phase, |t| material_terms(board, color, 1, t))
+    }
+
+    pub(super) fn pawn_structure_eval(
+        white_pawns: Bitboard,
+        black_pawns: Bitboard,
+        phase: u8,
+    ) -> i16 {
+        scored(phase, |t| {
+            pawn_structure_terms(white_pawns, black_pawns, true, 1, t);
+            pawn_structure_terms(black_pawns, white_pawns, false, -1, t);
+        })
+    }
+
+    pub(super) fn pawn_structure_for_color(
+        friendly_pawns: Bitboard,
+        enemy_pawns: Bitboard,
+        phase: u8,
+        is_white: bool,
+    ) -> i16 {
+        scored(phase, |t| {
+            pawn_structure_terms(friendly_pawns, enemy_pawns, is_white, 1, t)
+        })
+    }
+
+    pub(super) fn piece_activity_eval(
+        board: &Board,
+        all_pawns: Bitboard,
+        white_pawns: Bitboard,
+        black_pawns: Bitboard,
+        phase: u8,
+    ) -> i16 {
+        scored(phase, |t| {
+            piece_activity_terms(
+                board,
+                Color::White,
+                all_pawns,
+                white_pawns,
+                black_pawns,
+                1,
+                t,
+            );
+            piece_activity_terms(
+                board,
+                Color::Black,
+                all_pawns,
+                black_pawns,
+                white_pawns,
+                -1,
+                t,
+            );
+        })
+    }
+
+    pub(super) fn piece_activity_for_color(
+        board: &Board,
+        color: Color,
+        all_pawns: Bitboard,
+        friendly_pawns: Bitboard,
+        enemy_pawns: Bitboard,
+        phase: u8,
+    ) -> i16 {
+        scored(phase, |t| {
+            piece_activity_terms(board, color, all_pawns, friendly_pawns, enemy_pawns, 1, t);
+        })
+    }
+
+    pub(super) fn king_safety_for_color(
+        board: &Board,
+        targets: &Targets,
+        color: Color,
+        all_pawns: Bitboard,
+        friendly_pawns: Bitboard,
+        phase: u8,
+    ) -> i16 {
+        scored(phase, |t| {
+            king_safety_terms(board, targets, color, all_pawns, friendly_pawns, 1, t)
+        })
+    }
+
+    pub(super) fn mobility_eval(board: &Board, targets: &Targets, phase: u8) -> i16 {
+        scored(phase, |t| {
+            mobility_terms(board, targets, Color::White, 1, t);
+            mobility_terms(board, targets, Color::Black, -1, t);
+        })
+    }
+
+    pub(super) fn mobility_for_color(
+        board: &Board,
+        targets: &Targets,
+        color: Color,
+        phase: u8,
+    ) -> i16 {
+        scored(phase, |t| mobility_terms(board, targets, color, 1, t))
+    }
 }
 
 /// Determines if the position is an endgame.
@@ -603,6 +683,7 @@ pub fn is_endgame(board: &Board) -> bool {
 mod tests {
     use common::bitboard::*;
 
+    use super::term_scores::*;
     use super::*;
     use crate::board::Board;
     use crate::chess_position;
@@ -1191,7 +1272,7 @@ mod tests {
         let wp = board.pieces(Color::White).locate(Piece::Pawn);
         let bp = board.pieces(Color::Black).locate(Piece::Pawn);
         let score = pawn_structure_for_color(wp, bp, phase, true);
-        // Isolated pawn gets ISOLATED_PAWN_PENALTY but should NOT get BACKWARD_PAWN_PENALTY
+        // An isolated pawn gets the ISOLATED_PAWN weight but not the BACKWARD_PAWN weight
         // The score should reflect isolated penalty only (plus any passed pawn bonus/lack thereof)
         // Just verify it runs without double-penalizing -- the isolated check in backward
         // code prevents backward from firing for isolated pawns
