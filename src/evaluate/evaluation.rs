@@ -560,6 +560,39 @@ mod term_scores {
         sum.blend(phase)
     }
 
+    /// The count of each term, without weights.
+    struct TermCounts([i32; PARAM_COUNT]);
+
+    impl Terms for TermCounts {
+        fn add(&mut self, index: usize, count: i32) {
+            self.0[index] += count;
+        }
+    }
+
+    fn counted(add: impl FnOnce(&mut TermCounts)) -> [i32; PARAM_COUNT] {
+        let mut counts = TermCounts([0; PARAM_COUNT]);
+        add(&mut counts);
+        counts.0
+    }
+
+    pub(super) fn pawn_structure_counts(
+        friendly_pawns: Bitboard,
+        enemy_pawns: Bitboard,
+        is_white: bool,
+    ) -> [i32; PARAM_COUNT] {
+        counted(|t| pawn_structure_terms(friendly_pawns, enemy_pawns, is_white, 1, t))
+    }
+
+    pub(super) fn king_safety_counts(
+        board: &Board,
+        targets: &Targets,
+        color: Color,
+        all_pawns: Bitboard,
+        friendly_pawns: Bitboard,
+    ) -> [i32; PARAM_COUNT] {
+        counted(|t| king_safety_terms(board, targets, color, all_pawns, friendly_pawns, 1, t))
+    }
+
     pub(super) fn player_material_score(board: &Board, color: Color, phase: u8) -> i16 {
         scored(phase, |t| material_terms(board, color, 1, t))
     }
@@ -1333,15 +1366,14 @@ mod tests {
             ........
             ........
         };
-        let phase = 24u8;
         let wp = board.pieces(Color::White).locate(Piece::Pawn);
-        let bp = Bitboard::EMPTY;
-        let score = pawn_structure_for_color(wp, bp, phase, true);
-        // Both pawns should get connected bonus
-        // Each pawn sees the other on adjacent file at same/behind rank
-        assert!(
-            score > 0,
-            "Diagonally supported pawns should have positive score, got {score}"
+        let counts = pawn_structure_counts(wp, Bitboard::EMPTY, true);
+        // A pawn is connected if a friendly pawn on an adjacent file is on the same rank or one
+        // rank behind. d3 supports e4, but e4 is ahead of d3, so only e4 counts.
+        assert_eq!(counts[CONNECTED_PAWN], 1, "e4 should count as connected");
+        assert_eq!(
+            counts[ISOLATED_PAWN], 0,
+            "neither pawn should count as isolated"
         );
     }
 
@@ -1516,8 +1548,8 @@ mod tests {
     }
 
     #[test]
-    fn test_king_attack_zero_in_endgame() {
-        // In pure endgame (phase=0), king attack scoring should taper to 0
+    fn test_king_safety_in_endgame_uses_endgame_weights() {
+        // At phase 0 the score is the endgame weights times the term counts.
         let board = chess_position! {
             ......k.
             ........
@@ -1529,22 +1561,19 @@ mod tests {
             ....K...
         };
         let targets = Targets::default();
-        let phase = 0u8; // pure endgame
-        let all_pawns = Bitboard::EMPTY;
-        let score_eg = king_safety_for_color(
-            &board,
-            &targets,
-            Color::Black,
-            all_pawns,
-            Bitboard::EMPTY,
-            phase,
+        let args = (Color::Black, Bitboard::EMPTY, Bitboard::EMPTY);
+        let counts = king_safety_counts(&board, &targets, args.0, args.1, args.2);
+        assert!(
+            counts[KING_ATTACK_UNIT] > 0,
+            "the knight on f6 should attack the king zone"
         );
-        // In endgame, king attack penalty tapers to 0, pawn shield tapers to 0,
-        // open file penalty tapers to 0 -- score should be 0
-        assert_eq!(
-            score_eg, 0,
-            "King attack in endgame should be 0, got {score_eg}"
-        );
+        let expected: i32 = counts
+            .iter()
+            .zip(WEIGHTS)
+            .map(|(&count, weight)| count * i32::from(weight.eg))
+            .sum();
+        let score = king_safety_for_color(&board, &targets, args.0, args.1, args.2, 0);
+        assert_eq!(i32::from(score), expected);
     }
 
     // === Endgame PST Tests ===

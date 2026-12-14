@@ -15,6 +15,11 @@
 //! positions every `CHECK_EVERY` epochs. It keeps the weights with the smallest validation error,
 //! and stops when that error does not improve for `PATIENCE` epochs. So the weights cannot fit
 //! the noise of the training games.
+//!
+//! L2 regularization adds `l2 * (w - w0)^2` to the error for each weight `w` with the starting
+//! value `w0`. A weight with few positions (for example, a piece-square entry for a rare square)
+//! then stays near its starting value, and a weight with many positions moves where the data puts
+//! it.
 
 use std::collections::HashSet;
 use std::fs;
@@ -57,6 +62,8 @@ pub struct TexelOptions {
     pub limit: usize,
     /// Positions from other games, for early stopping.
     pub validation: Option<std::path::PathBuf>,
+    /// The L2 regularization strength, toward the starting weights (0 turns it off).
+    pub l2: f64,
 }
 
 /// Loads the data, tunes the weights, and writes `weights.rs` to `out`.
@@ -310,9 +317,13 @@ fn adam(
     let (beta1, beta2, epsilon) = (0.9, 0.999, 1e-8);
     let mut m = vec![0.0; params.len()];
     let mut v = vec![0.0; params.len()];
+    let start = params.to_vec();
     let mut best = (mean_error(validation, params, k), 0, params.to_vec());
     for epoch in 1..=options.epochs {
-        let grad = gradient(samples, params, k);
+        let mut grad = gradient(samples, params, k);
+        for (g, (p, p0)) in grad.iter_mut().zip(params.iter().zip(&start)) {
+            *g += 2.0 * options.l2 * (p - p0);
+        }
         for i in 0..params.len() {
             if FROZEN.contains(&(i / 2)) {
                 continue;
