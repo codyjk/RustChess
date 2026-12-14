@@ -243,6 +243,28 @@ impl Board {
 
     // PositionInfo delegation
 
+    /// Saves the hash of the current position before a move. `ChessMove::apply` calls it, and
+    /// `ChessMove::undo` calls `pop_position_history`.
+    pub(crate) fn push_position_history(&mut self) {
+        self.position_info.push_history();
+    }
+
+    /// Marks a null move in the position history. A repetition across it does not count.
+    pub(crate) fn push_null_move_history(&mut self) {
+        self.position_info.push_null_move_marker();
+    }
+
+    pub(crate) fn pop_position_history(&mut self) {
+        self.position_info.pop_history();
+    }
+
+    /// Whether the current position occurred before in the game or in the moves applied since,
+    /// with the same side to move.
+    pub fn is_repetition(&self) -> bool {
+        self.position_info
+            .is_repetition(usize::from(self.halfmove_clock().value()))
+    }
+
     pub fn current_position_hash(&self) -> u64 {
         self.position_info.current_position_hash()
     }

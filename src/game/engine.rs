@@ -15,7 +15,7 @@ use crate::board::piece::Piece;
 use crate::book::{Book, BookMove};
 use crate::chess_move::algebraic_notation::enumerate_candidate_moves_with_algebraic_notation;
 use crate::chess_move::chess_move::ChessMove;
-use crate::chess_search::search_best_move_with_history;
+use crate::chess_search::search_best_move_with_contempt;
 use crate::evaluate;
 use crate::input_handler::MoveInput;
 use crate::move_generator::{self, GameEnding, MoveGenerator};
@@ -564,8 +564,7 @@ impl Engine {
         let contempt = self.contempt();
         let context = &mut self.search_context;
         let board = &mut self.state.board;
-        let history = self.state.position_hashes.clone();
-        let search = || search_best_move_with_history(context, board, history, contempt);
+        let mut search = || search_best_move_with_contempt(context, board, contempt);
         match &self.thread_pool {
             Some(pool) => pool.install(search),
             None => search(),

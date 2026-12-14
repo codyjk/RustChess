@@ -1348,9 +1348,9 @@ where
 
     let hash = state.position_hash();
 
-    // Check for repetition draw (e.g., twofold repetition during search).
-    // This is a cheap hash check that avoids searching positions already seen in the game.
-    if let Some(rep_score) = evaluator.repetition_score(hash) {
+    // Repetition draw: the position occurred before in the game or in the search path. A
+    // repetition that one side can force is a draw, so one repetition is enough.
+    if let Some(rep_score) = evaluator.repetition_score(state) {
         return Ok(rep_score);
     }
 

@@ -18,7 +18,15 @@ use generated::*;
 #[derive(Clone, Default)]
 pub(super) struct PositionInfo {
     current_position_hash: u64,
+    /// The hash of the position before each move that is applied now, oldest first. A null move
+    /// adds `NULL_MOVE_MARKER`.
+    history: Vec<u64>,
 }
+
+/// The history entry for a null move. A repetition across a null move is not a real repetition,
+/// so the scan stops here. A real position hash of 0 is very unlikely, and would only end a scan
+/// early.
+const NULL_MOVE_MARKER: u64 = 0;
 
 impl PositionInfo {
     pub(super) fn new() -> Self {
@@ -51,6 +59,36 @@ impl PositionInfo {
 
     pub(super) fn current_position_hash(&self) -> u64 {
         self.current_position_hash
+    }
+
+    pub(super) fn push_history(&mut self) {
+        self.history.push(self.current_position_hash);
+    }
+
+    pub(super) fn push_null_move_marker(&mut self) {
+        self.history.push(NULL_MOVE_MARKER);
+    }
+
+    pub(super) fn pop_history(&mut self) {
+        self.history.pop();
+    }
+
+    /// Whether the current position occurred before, with the same side to move, in the last
+    /// `reversible_plies` plies. Moves before that were captures or pawn moves, so no earlier
+    /// position can be the same.
+    pub(super) fn is_repetition(&self, reversible_plies: usize) -> bool {
+        let limit = reversible_plies.min(self.history.len());
+        // The position `plies` plies ago is at `len - plies`. Look at each entry for a null move
+        // marker, but compare only at an even number of plies: only those have the same side to
+        // move.
+        for plies in 1..=limit {
+            match self.history[self.history.len() - plies] {
+                NULL_MOVE_MARKER => return false,
+                hash if plies % 2 == 0 && hash == self.current_position_hash => return true,
+                _ => {}
+            }
+        }
+        false
     }
 }
 

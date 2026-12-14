@@ -92,6 +92,7 @@ impl ChessMove {
     /// Panics in the same cases as the `apply` method of the move type.
     #[must_use = "move application may fail"]
     pub fn apply(&self, board: &mut Board) -> Result<(), BoardError> {
+        board.push_position_history();
         let result = delegate_to_variants_mut!(
             self,
             apply,
@@ -101,6 +102,9 @@ impl ChessMove {
             EnPassant,
             Castle
         );
+        if result.is_err() {
+            board.pop_position_history();
+        }
         map_ok(result)
     }
 
@@ -125,6 +129,9 @@ impl ChessMove {
             EnPassant,
             Castle
         );
+        if result.is_ok() {
+            board.pop_position_history();
+        }
         map_ok(result)
     }
 
