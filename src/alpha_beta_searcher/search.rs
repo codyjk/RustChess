@@ -1201,6 +1201,10 @@ where
     }
 
     for game_move in &tactical_moves {
+        // A capture that loses material cannot raise the score above the stand-pat score.
+        if move_orderer.is_losing_capture(game_move, state) {
+            continue;
+        }
         game_move
             .apply(state)
             .expect("move application should succeed in quiescence");

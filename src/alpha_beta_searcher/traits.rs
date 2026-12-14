@@ -133,6 +133,12 @@ pub trait MoveOrderer<S: GameState, M>: Clone + Send + Sync {
     /// Called when a move causes a beta cutoff. Can be used to update
     /// move ordering heuristics (e.g., history table). Default does nothing.
     fn record_cutoff(&self, _mv: &M, _state: &S, _depth: u8) {}
+
+    /// Whether a tactical move loses material, so that the quiescence search can skip it.
+    /// Default returns false.
+    fn is_losing_capture(&self, _mv: &M, _state: &S) -> bool {
+        false
+    }
 }
 
 /// A no-op move orderer for games without move ordering heuristics.

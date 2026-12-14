@@ -3,6 +3,7 @@
 pub mod history_table;
 pub mod implementation;
 mod move_orderer;
+pub mod see;
 
 #[cfg(test)]
 mod tests;

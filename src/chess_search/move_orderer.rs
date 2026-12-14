@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use thread_local::ThreadLocal;
 
 use super::history_table::HistoryTable;
+use super::see::see;
 use crate::alpha_beta_searcher::{GameMove, MoveOrderer};
 use crate::board::Board;
 use crate::board::piece::Piece;
@@ -66,6 +67,11 @@ impl MoveOrderer<Board, ChessMove> for ChessMoveOrderer {
         if !mv.is_tactical(_state) {
             record_history_cutoff(mv.from_square(), mv.to_square(), depth);
         }
+    }
+
+    #[inline]
+    fn is_losing_capture(&self, mv: &ChessMove, state: &Board) -> bool {
+        see(state, mv) < 0
     }
 }
 
