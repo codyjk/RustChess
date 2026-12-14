@@ -197,3 +197,23 @@ def abnormal_endings(pgn: Path) -> dict[str, int]:
                 loser = {"1-0": black, "0-1": white}.get(result, "?")
                 counts[loser] = counts.get(loser, 0) + 1
     return counts
+
+
+def check_stockfish() -> None:
+    """Stop if Stockfish cannot search, for example because its network file did not load."""
+    commands = "uci\nisready\nposition startpos\ngo depth 5\n"
+    result = subprocess.run(
+        [str(STOCKFISH)],
+        input=commands,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        cwd=TUNE,
+    )
+    if "bestmove" not in result.stdout:
+        errors = [line for line in result.stdout.splitlines() if "ERROR" in line]
+        raise SystemExit(
+            f"{STOCKFISH} does not search: {' '.join(errors) or 'no bestmove'}\n"
+            "Rebuild it: remove the file and run tune/install_tools.py."
+        )

@@ -21,7 +21,7 @@ import subprocess
 import urllib.request
 import zipfile
 
-from harness import BOOK, FASTCHESS, STOCKFISH, TUNE, log, setup_logging
+from harness import BOOK, FASTCHESS, STOCKFISH, TUNE, check_stockfish, log, setup_logging
 
 FASTCHESS_TAG = "v1.8.3-alpha"
 STOCKFISH_TAG = "sf_17.1"
@@ -77,6 +77,8 @@ def install_stockfish() -> None:
         else "native"
     )
     source = SOURCES / "stockfish/src"
+    # A clean build: object files from a build without the network files embed no network.
+    subprocess.run(["make", "-C", str(source), "clean"], check=True, capture_output=True)
     subprocess.run(
         ["make", "-C", str(source), "-j", JOBS, "build", f"ARCH={arch}"],
         check=True,
@@ -84,6 +86,11 @@ def install_stockfish() -> None:
     )
     STOCKFISH.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source / "stockfish", STOCKFISH)
+    # Stockfish reads the network files from its own folder if the embedded networks do not load.
+    # With Apple clang 21 and link-time optimization, the embedded small network does not load.
+    for network in source.glob("*.nnue"):
+        shutil.copy2(network, STOCKFISH.parent)
+    check_stockfish()
     log.info("stockfish: built %s", STOCKFISH_TAG)
 
 

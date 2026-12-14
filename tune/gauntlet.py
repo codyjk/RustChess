@@ -26,7 +26,9 @@ from harness import (
     FASTCHESS,
     STOCKFISH,
     TUNE,
+    abnormal_endings,
     build_revision,
+    check_stockfish,
     default_concurrency,
     last_elo,
     last_score,
@@ -48,12 +50,17 @@ LEDGER_COLUMNS = [
     "wins",
     "losses",
     "draws",
+    "abnormal",
+    "stockfish_abnormal",
     "elo",
     "error",
     "estimate",
 ]
 # The lowest UCI_Elo of Stockfish 17.1.
 MIN_LEVEL = 1320
+# Stop if Stockfish loses more than this fraction of the games by a time loss, an illegal move, or
+# a crash. Such losses show a problem in the setup, not in the engine.
+MAX_STOCKFISH_ABNORMAL = 0.02
 
 
 def parse_args() -> argparse.Namespace:
@@ -64,7 +71,7 @@ def parse_args() -> argparse.Namespace:
         "--levels",
         type=int,
         nargs="+",
-        default=[1500, 1800, 2100, 2400],
+        default=[2200, 2500, 2800, 3100],
         help=f"Stockfish UCI_Elo levels (default %(default)s; the minimum is {MIN_LEVEL})",
     )
     parser.add_argument("--games", type=int, default=200, help="games for each level (200)")
@@ -94,6 +101,7 @@ def main() -> None:
     setup_logging()
     args = parse_args()
     require(FASTCHESS, STOCKFISH, BOOK)
+    check_stockfish()
     rev = build_revision(args.rev)
     run = new_run(f"gauntlet-{rev[:7]}")
     log.info(
@@ -136,6 +144,13 @@ def main() -> None:
         elo = last_elo(output)
         if score is None or elo is None:
             raise SystemExit(f"error: no result from fastchess; see {level_run / 'output.txt'}")
+        abnormal = abnormal_endings(level_run / "games.pgn")
+        stockfish_abnormal = abnormal.pop(f"stockfish-{level}", 0)
+        if stockfish_abnormal > MAX_STOCKFISH_ABNORMAL * score.games:
+            raise SystemExit(
+                f"Stockfish lost {stockfish_abnormal} of {score.games} games by a time loss, an"
+                f" illegal move, or a crash; see {level_run / 'output.txt'}"
+            )
         # A score of 0% or 100% gives an infinite Elo difference: that level gives no estimate.
         estimate: float | None = None
         if elo.is_finite:
@@ -149,6 +164,8 @@ def main() -> None:
                 "wins": score.wins,
                 "losses": score.losses,
                 "draws": score.draws,
+                "abnormal": sum(abnormal.values()),
+                "stockfish_abnormal": stockfish_abnormal,
                 "elo": elo.value,
                 "error": elo.error,
                 "estimate": "-" if estimate is None else f"{estimate:.0f}",
