@@ -10,13 +10,12 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 
 | Idea | Branch | Status |
 | --- | --- | --- |
-| Repetition detection in the search path, from a position history in `Board` | `exp/search-repetition` | written |
-| SEE: skip losing captures in the quiescence search | `exp/see` | written |
-| Evaluation refactor: one weight table, one taper (prerequisite for Texel) | `texel` | written |
+| Repetition detection in the search path, from a position history in `Board` | `exp/search-repetition` | tested, bench 3385237 |
+| Evaluation refactor: one weight table, one taper (prerequisite for Texel) | `texel` | tested, bench 3403905 |
 | Texel tuning of all evaluation weights | `texel` | tuner written, needs data |
-| Killer moves and history for quiet moves only | | |
-| Mate scores: one convention (`MATE - ply`), and TT scores relative to the node | | |
-| Quiescence search in check: search all evasions, no stand pat | | |
+| Killer moves for quiet moves only (history is already quiet only) | `exp/quiet-killers` | written |
+| Mate scores: one convention (`MATE - ply`), and TT scores relative to the node | `exp/mate-scores` | written |
+| Quiescence search in check: search all evasions, no stand pat | `exp/qsearch-evasions` | written |
 | Order losing captures (SEE < 0) after the quiet moves | | |
 | Score each move one time for each node, not in each `pick_next` comparison | | |
 | LMR: reduce less at PV nodes and for killers, more for moves with a bad history | | |
@@ -33,4 +32,5 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 | One UCI engine for the session, TT root store at the completed depth | +200 Elo |
 | Symmetric evaluation (black PST index, mate constant) | +4.3 Elo, no regression |
 | TT bound type from the original beta at minimizing nodes | -14.9 Elo, rejected |
-| En passant capture of a checking pawn, and the hash fixes | see `ledger.tsv` |
+| En passant capture of a checking pawn, and the hash fixes | +8.2 Elo, no regression |
+| SEE: skip losing captures in the quiescence search | +36.9 Elo |
