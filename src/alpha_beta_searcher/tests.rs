@@ -2331,9 +2331,11 @@ fn test_search_with_tiny_time_limit_still_returns_move() {
 
 #[test]
 fn test_search_with_time_limit_searches_fewer_nodes() {
+    // A sequential search gives the same node count on each run. A time limit of zero stops the
+    // search after depth 1, so the result does not depend on the speed of the machine.
     let mut state_limited = NimState::new(15);
-    let mut context_limited =
-        SearchContext::<NimMove>::with_time_limit(20, std::time::Duration::from_millis(1));
+    let mut context_limited = SearchContext::<NimMove>::with_parallel(20, false);
+    context_limited.set_time_limit(Some(std::time::Duration::ZERO));
 
     let _ = alpha_beta_search(
         &mut context_limited,
@@ -2345,7 +2347,7 @@ fn test_search_with_time_limit_searches_fewer_nodes() {
     let limited_nodes = context_limited.searched_position_count();
 
     let mut state_unlimited = NimState::new(15);
-    let mut context_unlimited = SearchContext::<NimMove>::new(20);
+    let mut context_unlimited = SearchContext::<NimMove>::with_parallel(20, false);
 
     let _ = alpha_beta_search(
         &mut context_unlimited,
@@ -2357,8 +2359,8 @@ fn test_search_with_time_limit_searches_fewer_nodes() {
     let unlimited_nodes = context_unlimited.searched_position_count();
 
     assert!(
-        limited_nodes <= unlimited_nodes,
-        "Time-limited search ({limited_nodes} nodes) should search no more than unlimited ({unlimited_nodes} nodes)"
+        limited_nodes < unlimited_nodes,
+        "Time-limited search ({limited_nodes} nodes) should search fewer than unlimited ({unlimited_nodes} nodes)"
     );
 }
 
@@ -2455,11 +2457,11 @@ fn test_search_records_duration() {
 
 #[test]
 fn test_soft_limit_stops_between_depths() {
-    // Use a moderate time limit -- Nim with depth 20 should hit the soft limit
-    // well before completing all depths
+    // The soft limit is checked between depths. With a limit of zero, the search stops after
+    // depth 1. Both searches are sequential, so their node counts do not change between runs.
     let mut state = NimState::new(15);
-    let mut context =
-        SearchContext::<NimMove>::with_time_limit(20, std::time::Duration::from_millis(1));
+    let mut context = SearchContext::<NimMove>::with_parallel(20, false);
+    context.set_time_limit(Some(std::time::Duration::ZERO));
 
     let _ = alpha_beta_search(
         &mut context,
@@ -2469,12 +2471,10 @@ fn test_soft_limit_stops_between_depths() {
         &NoOpMoveOrderer,
     );
 
-    // The unlimited search at depth 20 would search many nodes.
-    // With 1ms limit, the soft limit should prevent completing all 20 depths.
     let limited_nodes = context.searched_position_count();
 
     let mut state2 = NimState::new(15);
-    let mut context2 = SearchContext::<NimMove>::new(20);
+    let mut context2 = SearchContext::<NimMove>::with_parallel(20, false);
     let _ = alpha_beta_search(
         &mut context2,
         &mut state2,
