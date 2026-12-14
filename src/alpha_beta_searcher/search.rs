@@ -1384,7 +1384,7 @@ where
     let skip_speculative_pruning = in_check || evaluator.should_skip_null_move(state);
 
     // Null Move Pruning: if passing still causes a beta cutoff, prune the subtree.
-    // Adaptive reduction: R=3 at depth >= 6, R=2 otherwise.
+    // Adaptive reduction: R = nmp_reduction, plus 1 at depth nmp_deep_depth or more.
     if allow_null_move && depth >= 3 && !skip_speculative_pruning {
         let deep = i32::from(depth) >= tunable::nmp_deep_depth();
         let null_move_reduction = (tunable::nmp_reduction() + i32::from(deep)) as u8;
