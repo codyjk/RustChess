@@ -10,7 +10,6 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 
 | Idea | Branch | Status |
 | --- | --- | --- |
-| Repetition detection in the search path, from a position history in `Board` | `exp/search-repetition` | tested, bench 3385237 |
 | Evaluation refactor: one weight table, one taper (prerequisite for Texel) | `texel` | tested, bench 3403905 |
 | Texel tuning of all evaluation weights | `texel` | tuner written, needs data |
 | Killer moves for quiet moves only (history is already quiet only) | `exp/quiet-killers` | written |
@@ -34,3 +33,4 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 | TT bound type from the original beta at minimizing nodes | -14.9 Elo, rejected |
 | En passant capture of a checking pawn, and the hash fixes | +8.2 Elo, no regression |
 | SEE: skip losing captures in the quiescence search | +36.9 Elo |
+| Repetition detection in the search path | +14.5 Elo |
