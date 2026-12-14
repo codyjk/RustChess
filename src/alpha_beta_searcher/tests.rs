@@ -2196,12 +2196,12 @@ fn test_tt_depth_preferred_keeps_deeper_entry() {
     let tt = TranspositionTable::<NimMove>::default();
 
     // Store a deep entry
-    tt.store(42, 100, 5, BoundType::Exact, Some(NimMove { take: 2 }));
+    tt.store(42, 100, 5, 0, BoundType::Exact, Some(NimMove { take: 2 }));
     // Try to overwrite with a shallower entry
-    tt.store(42, 50, 3, BoundType::Exact, Some(NimMove { take: 1 }));
+    tt.store(42, 50, 3, 0, BoundType::Exact, Some(NimMove { take: 1 }));
 
     // The deeper entry should be preserved
-    let (score, _) = tt.probe_with_move(42, 5, i16::MIN, i16::MAX);
+    let (score, _) = tt.probe_with_move(42, 5, 0, i16::MIN, i16::MAX);
     assert_eq!(
         score,
         Some(100),
@@ -2214,12 +2214,12 @@ fn test_tt_depth_preferred_replaces_with_deeper() {
     let tt = TranspositionTable::<NimMove>::default();
 
     // Store a shallow entry
-    tt.store(42, 50, 3, BoundType::Exact, Some(NimMove { take: 1 }));
+    tt.store(42, 50, 3, 0, BoundType::Exact, Some(NimMove { take: 1 }));
     // Overwrite with a deeper entry
-    tt.store(42, 100, 5, BoundType::Exact, Some(NimMove { take: 2 }));
+    tt.store(42, 100, 5, 0, BoundType::Exact, Some(NimMove { take: 2 }));
 
     // The deeper entry should be stored
-    let (score, _) = tt.probe_with_move(42, 5, i16::MIN, i16::MAX);
+    let (score, _) = tt.probe_with_move(42, 5, 0, i16::MIN, i16::MAX);
     assert_eq!(
         score,
         Some(100),
@@ -2232,12 +2232,12 @@ fn test_tt_depth_preferred_replaces_at_same_depth() {
     let tt = TranspositionTable::<NimMove>::default();
 
     // Store an entry
-    tt.store(42, 50, 4, BoundType::Exact, Some(NimMove { take: 1 }));
+    tt.store(42, 50, 4, 0, BoundType::Exact, Some(NimMove { take: 1 }));
     // Overwrite with same depth (should replace: newer info at same depth is better)
-    tt.store(42, 80, 4, BoundType::Exact, Some(NimMove { take: 2 }));
+    tt.store(42, 80, 4, 0, BoundType::Exact, Some(NimMove { take: 2 }));
 
     // The newer entry should be stored
-    let (score, _) = tt.probe_with_move(42, 4, i16::MIN, i16::MAX);
+    let (score, _) = tt.probe_with_move(42, 4, 0, i16::MIN, i16::MAX);
     assert_eq!(
         score,
         Some(80),
@@ -2250,11 +2250,11 @@ fn test_tt_depth_preferred_overwrite_counter() {
     let tt = TranspositionTable::<NimMove>::default();
 
     // First store: no overwrite
-    tt.store(42, 100, 5, BoundType::Exact, Some(NimMove { take: 2 }));
+    tt.store(42, 100, 5, 0, BoundType::Exact, Some(NimMove { take: 2 }));
     assert_eq!(tt.overwrites(), 0, "First store should not be an overwrite");
 
     // Same-depth store: overwrites
-    tt.store(42, 80, 5, BoundType::Exact, Some(NimMove { take: 1 }));
+    tt.store(42, 80, 5, 0, BoundType::Exact, Some(NimMove { take: 1 }));
     assert_eq!(
         tt.overwrites(),
         1,
@@ -2262,7 +2262,7 @@ fn test_tt_depth_preferred_overwrite_counter() {
     );
 
     // Shallow store: rejected, no overwrite
-    tt.store(42, 60, 3, BoundType::Exact, Some(NimMove { take: 1 }));
+    tt.store(42, 60, 3, 0, BoundType::Exact, Some(NimMove { take: 1 }));
     assert_eq!(
         tt.overwrites(),
         1,
@@ -2270,7 +2270,7 @@ fn test_tt_depth_preferred_overwrite_counter() {
     );
 
     // Deeper store: overwrites
-    tt.store(42, 120, 7, BoundType::Exact, Some(NimMove { take: 3 }));
+    tt.store(42, 120, 7, 0, BoundType::Exact, Some(NimMove { take: 3 }));
     assert_eq!(
         tt.overwrites(),
         2,
@@ -2507,13 +2507,13 @@ fn test_tt_concurrent_store_and_probe() {
                     let best_move = Some(NimMove {
                         take: thread * 50 + i,
                     });
-                    tt.store(42, i16::from(i), i % 8, BoundType::Exact, best_move);
-                    let _ = tt.probe_with_move(42, 0, i16::MIN, i16::MAX);
+                    tt.store(42, i16::from(i), i % 8, 0, BoundType::Exact, best_move);
+                    let _ = tt.probe_with_move(42, 0, 0, i16::MIN, i16::MAX);
                 }
             });
         }
     });
-    let (score, best_move) = tt.probe_with_move(42, 0, i16::MIN, i16::MAX);
+    let (score, best_move) = tt.probe_with_move(42, 0, 0, i16::MIN, i16::MAX);
     let score = score.expect("the table should hold an entry");
     let best_move = best_move.expect("the entry should hold a move");
     assert!((0..50).contains(&score));

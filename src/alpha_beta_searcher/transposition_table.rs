@@ -6,6 +6,8 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use super::mate_score::{from_tt, to_tt};
+
 #[derive(Clone)]
 pub(super) struct TTEntry<M: Clone> {
     pub key: u32,
@@ -117,11 +119,14 @@ impl<M: Clone + Send + Sync> TranspositionTable<M> {
         if key == 0 { 1 } else { key }
     }
 
+    /// Stores the result of a search of the node at `ply`. A mate score is stored relative to the
+    /// node, so that it is correct at any ply.
     pub fn store(
         &self,
         hash: u64,
         score: i16,
         depth: u8,
+        ply: u8,
         bound_type: BoundType,
         best_move: Option<M>,
     ) {
@@ -130,7 +135,7 @@ impl<M: Clone + Send + Sync> TranspositionTable<M> {
 
         let entry = TTEntry {
             key,
-            score,
+            score: to_tt(score, ply),
             depth,
             bound_type,
             best_move,
@@ -154,10 +159,12 @@ impl<M: Clone + Send + Sync> TranspositionTable<M> {
     /// Probe TT and return both cutoff score (if applicable) and best move (if exists).
     /// Returns `(Some(score), best_move)` if early cutoff possible, `(None, best_move)`
     /// otherwise.
+    /// The node is at `ply`.
     pub fn probe_with_move(
         &self,
         hash: u64,
         depth: u8,
+        ply: u8,
         alpha: i16,
         beta: i16,
     ) -> (Option<i16>, Option<M>) {
@@ -169,12 +176,12 @@ impl<M: Clone + Send + Sync> TranspositionTable<M> {
 
         // Check depth-preferred slot first (more likely to be useful)
         if bucket.depth_slot.key == key {
-            return self.check_entry(&bucket.depth_slot, depth, alpha, beta);
+            return self.check_entry(&bucket.depth_slot, depth, ply, alpha, beta);
         }
 
         // Check always-replace slot
         if bucket.replace_slot.key == key {
-            return self.check_entry(&bucket.replace_slot, depth, alpha, beta);
+            return self.check_entry(&bucket.replace_slot, depth, ply, alpha, beta);
         }
 
         (None, None)
@@ -185,22 +192,24 @@ impl<M: Clone + Send + Sync> TranspositionTable<M> {
         &self,
         entry: &TTEntry<M>,
         depth: u8,
+        ply: u8,
         alpha: i16,
         beta: i16,
     ) -> (Option<i16>, Option<M>) {
         let best_move = entry.best_move.clone();
+        let score = from_tt(entry.score, ply);
 
         if entry.depth >= depth {
             match entry.bound_type {
                 BoundType::Exact => {
                     self.hits.fetch_add(1, Ordering::Relaxed);
-                    return (Some(entry.score), best_move);
+                    return (Some(score), best_move);
                 }
-                BoundType::Lower if entry.score >= beta => {
+                BoundType::Lower if score >= beta => {
                     self.hits.fetch_add(1, Ordering::Relaxed);
                     return (Some(beta), best_move);
                 }
-                BoundType::Upper if entry.score <= alpha => {
+                BoundType::Upper if score <= alpha => {
                     self.hits.fetch_add(1, Ordering::Relaxed);
                     return (Some(alpha), best_move);
                 }

@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 
 use common::bitboard::bitboard::Bitboard;
 
+use crate::alpha_beta_searcher::MATE_SCORE;
 use crate::board::Board;
 use crate::board::color::Color;
 use crate::board::piece::{ALL_PIECES, Piece};
@@ -26,10 +27,9 @@ use super::evaluation_tables::{
     ROOK_OPEN_FILE_BONUS_MG, ROOK_SEMI_OPEN_FILE_BONUS_EG, ROOK_SEMI_OPEN_FILE_BONUS_MG, pst_index,
 };
 
-const WHITE_WINS: i16 = i16::MAX / 2;
-// The negative of `WHITE_WINS`, so that a mate has the same size for each side. `i16::MIN / 2` is
-// one more in size than `i16::MAX / 2`.
-const BLACK_WINS: i16 = -WHITE_WINS;
+// The search changes a mate score to the score of a mate at the node's ply.
+const WHITE_WINS: i16 = MATE_SCORE;
+const BLACK_WINS: i16 = -MATE_SCORE;
 
 /// Returns the score of the board from White's perspective (positive = White advantage).
 #[inline(always)]
@@ -63,9 +63,9 @@ pub fn score(
         if !has_legal_moves {
             // Checkmate!
             return if current_turn == Color::White {
-                BLACK_WINS - i16::from(remaining_depth)
+                BLACK_WINS
             } else {
-                WHITE_WINS + i16::from(remaining_depth)
+                WHITE_WINS
             };
         }
         // In check but has legal moves - return material score
@@ -76,11 +76,9 @@ pub fn score(
     match game_ending(board, move_generator, current_turn, &[]) {
         Some(GameEnding::Checkmate) => {
             if current_turn == Color::White {
-                // Black wins, but sooner is better for Black
-                BLACK_WINS - i16::from(remaining_depth)
+                BLACK_WINS
             } else {
-                // White wins, but sooner is better for White
-                WHITE_WINS + i16::from(remaining_depth)
+                WHITE_WINS
             }
         }
         Some(GameEnding::Stalemate) | Some(GameEnding::Draw) => 0,

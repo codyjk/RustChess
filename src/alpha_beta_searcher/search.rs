@@ -80,6 +80,7 @@ use thiserror::Error;
 use tracing::instrument;
 
 use super::killer_moves::KillerMovesManager;
+use super::mate_score::{MATE_SCORE, mate_at_ply};
 use super::transposition_table::{BoundType, TranspositionTable};
 use super::{Evaluator, GameMove, GameState, MoveCollection, MoveGenerator, MoveOrderer};
 
@@ -738,7 +739,7 @@ where
         if let (Some(score), Some(ref mv)) =
             context
                 .transposition_table
-                .probe_with_move(hash, depth, i16::MIN, i16::MAX)
+                .probe_with_move(hash, depth, 0, i16::MIN, i16::MAX)
             && candidates.as_ref().iter().any(|c| c == mv)
         {
             debug!("Using transposition table hit at depth {depth}");
@@ -758,17 +759,15 @@ where
         }
 
         // Aspiration window: use narrow window around previous score at depth 4+
-        let (mut window_alpha, mut window_beta) = if depth >= 4
-            && best_score > -(i16::MAX / 2) + 100
-            && best_score < i16::MAX / 2 - 100
-        {
-            (
-                best_score.saturating_sub(ASPIRATION_WINDOW),
-                best_score.saturating_add(ASPIRATION_WINDOW),
-            )
-        } else {
-            (i16::MIN, i16::MAX)
-        };
+        let (mut window_alpha, mut window_beta) =
+            if depth >= 4 && best_score > -MATE_SCORE + 100 && best_score < MATE_SCORE - 100 {
+                (
+                    best_score.saturating_sub(ASPIRATION_WINDOW),
+                    best_score.saturating_add(ASPIRATION_WINDOW),
+                )
+            } else {
+                (i16::MIN, i16::MAX)
+            };
 
         let search_result = if context.is_parallel() {
             search_root_parallel(
@@ -887,6 +886,7 @@ where
         hash,
         best_score,
         completed_depth,
+        0,
         BoundType::Exact,
         Some(best_move.clone()),
     );
@@ -1086,6 +1086,7 @@ fn quiescence_search<S, G, E, O>(
     mut alpha: i16,
     mut beta: i16,
     maximizing_player: bool,
+    ply: u8,
     qdepth: u8,
 ) -> Result<i16, SearchError>
 where
@@ -1115,7 +1116,7 @@ where
     let (cutoff_score, _tt_move) =
         context
             .transposition_table
-            .probe_with_move(hash, QUIESCENCE_TT_DEPTH, alpha, beta);
+            .probe_with_move(hash, QUIESCENCE_TT_DEPTH, ply, alpha, beta);
 
     // Track miss
     if cutoff_score.is_none() {
@@ -1131,14 +1132,14 @@ where
         context.increment_tt_stores();
         context
             .transposition_table
-            .store(hash, score, QUIESCENCE_TT_DEPTH, bound, None);
+            .store(hash, score, QUIESCENCE_TT_DEPTH, ply, bound, None);
     };
 
     // Save the original window for bound type determination
     let original_alpha = alpha;
     let original_beta = beta;
 
-    let stand_pat = evaluator.evaluate(state, 0);
+    let stand_pat = mate_at_ply(evaluator.evaluate(state, 0), ply);
     if qdepth >= MAX_QUIESCENCE_DEPTH {
         store(stand_pat, BoundType::Exact);
         return Ok(stand_pat);
@@ -1221,6 +1222,7 @@ where
             alpha,
             beta,
             !maximizing_player,
+            ply.saturating_add(1),
             qdepth + 1,
         );
 
@@ -1327,8 +1329,6 @@ where
     };
 
     // Mate distance pruning: if we already know a shorter mate exists, prune.
-    // Uses WHITE_WINS = i16::MAX / 2 as the base mate score.
-    const MATE_SCORE: i16 = i16::MAX / 2;
     {
         let mating_score = MATE_SCORE - i16::from(ply);
         if mating_score < beta {
@@ -1358,7 +1358,7 @@ where
     context.increment_tt_probes();
     let (cutoff_score, tt_move) = context
         .transposition_table
-        .probe_with_move(hash, depth, alpha, beta);
+        .probe_with_move(hash, depth, ply, alpha, beta);
 
     // Track if we got a TT miss
     if cutoff_score.is_none() && tt_move.is_none() {
@@ -1417,7 +1417,7 @@ where
     // Cached here to avoid redundant evaluation calls.
     let rfp_margin = evaluator.rfp_margin(depth);
     let static_eval = if depth > 0 && !skip_speculative_pruning && rfp_margin.is_some() {
-        Some(evaluator.evaluate(state, depth))
+        Some(mate_at_ply(evaluator.evaluate(state, depth), ply))
     } else {
         None
     };
@@ -1441,7 +1441,8 @@ where
     // Only when not in check. Conservative margin to avoid missing tactics.
     if !skip_speculative_pruning && depth == 1 {
         let razor_margin = 300_i16;
-        let eval = static_eval.unwrap_or_else(|| evaluator.evaluate(state, depth));
+        let eval =
+            static_eval.unwrap_or_else(|| mate_at_ply(evaluator.evaluate(state, depth), ply));
         if maximizing_player && eval + razor_margin < alpha {
             return quiescence_search(
                 context,
@@ -1453,6 +1454,7 @@ where
                 alpha,
                 beta,
                 maximizing_player,
+                ply,
                 0,
             );
         }
@@ -1467,6 +1469,7 @@ where
                 alpha,
                 beta,
                 maximizing_player,
+                ply,
                 0,
             );
         }
@@ -1483,6 +1486,7 @@ where
             alpha,
             beta,
             maximizing_player,
+            ply,
             0,
         );
     }
@@ -1491,8 +1495,7 @@ where
     let mut candidates = move_generator.generate_moves(state);
 
     if candidates.is_empty() {
-        let score = evaluator.evaluate(state, depth);
-        return Ok(score);
+        return Ok(mate_at_ply(evaluator.evaluate(state, depth), ply));
     }
 
     // Place PV move and killers at the front for best ordering.
@@ -1714,7 +1717,7 @@ where
     context.increment_tt_stores();
     context
         .transposition_table
-        .store(hash, best_score, depth, bound_type, best_move);
+        .store(hash, best_score, depth, ply, bound_type, best_move);
 
     Ok(best_score)
 }
