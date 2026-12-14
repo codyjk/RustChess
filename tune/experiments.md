@@ -34,3 +34,13 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 | Quiescence search in check: all evasions, no stand pat | -13.7 Elo, rejected |
 | Mate scores: one convention, TT scores relative to the node | +1.5 Elo, no regression |
 | Killer moves for quiet moves only | -22.8 Elo, rejected |
+
+## Rating
+
+`make gauntlet` plays a revision against Stockfish 17.1 at fixed `UCI_Elo` levels, at `8+0.08`.
+Stockfish calibrates `UCI_Elo` at longer time controls, so use the numbers only to compare
+revisions. `gauntlet.tsv` has all results.
+
+| Date | Revision | Rating |
+| --- | --- | --- |
+| 2026-12-14 | main 4df1ff9 | 2291 +/- 32 |

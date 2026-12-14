@@ -1,0 +1,6 @@
+date	rev	commit	tc	level	games	wins	losses	draws	abnormal	stockfish_abnormal	elo	error	estimate
+2026-12-14	main	4df1ff9bcc3f	8+0.08	2200	200	107	82	11	0	0	43.66	42.98	2244
+2026-12-14	main	4df1ff9bcc3f	8+0.08	2500	200	58	134	8	0	0	-138.99	52.49	2361
+2026-12-14	main	4df1ff9bcc3f	8+0.08	2800	200	5	184	11	0	0	-502.57	104.19	2297
+2026-12-14	main	4df1ff9bcc3f	8+0.08	3100	200	0	199	1	0	0	-1040.39	nan	-
+2026-12-14	main	4df1ff9bcc3f	8+0.08	all	-	-	-	-	-	-	-	32	2291

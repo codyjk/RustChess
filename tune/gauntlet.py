@@ -71,7 +71,7 @@ def parse_args() -> argparse.Namespace:
         "--levels",
         type=int,
         nargs="+",
-        default=[2200, 2500, 2800, 3100],
+        default=[2100, 2300, 2500, 2700],
         help=f"Stockfish UCI_Elo levels (default %(default)s; the minimum is {MIN_LEVEL})",
     )
     parser.add_argument("--games", type=int, default=200, help="games for each level (200)")
