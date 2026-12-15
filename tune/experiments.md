@@ -19,7 +19,7 @@ typical results in other engines, not predictions.
 | Improving flag: prune more when the static evaluation is worse than 2 plies before (+10 to 20) | | |
 | Singular extensions: extend the TT move when all other moves are clearly worse (+15 to 40) | | |
 | Correction history: correct the static evaluation by the error seen in similar positions (+10 to 30) | | |
-| SEE pruning in the main search: skip moves that lose material at low depth (+10 to 20) | | |
+| Tune the SEE pruning margins (60 per depth for quiet moves, 25 per depth squared for captures) with SPSA | | |
 | Capture history: order captures by their history as well as MVV-LVA | | |
 | ProbCut: prune when a shallow search of good captures beats beta by a margin | | |
 | LMR: reduce more for moves with a bad history, less for killers | | |
@@ -50,6 +50,7 @@ typical results in other engines, not predictions.
 | History malus and gravity | +62.6 Elo |
 | Soft time limit scaled by best-move stability (140% to 70%) | -0.5 Elo, rejected |
 | Continuation history (1 and 2 plies back), cleared at each search | -4.1 Elo, rejected |
+| SEE pruning in the main search, depth 8 or less | +23.5 Elo |
 
 ## Rating
 
