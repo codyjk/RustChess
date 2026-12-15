@@ -33,6 +33,8 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 | Killer moves for quiet moves only | -22.8 Elo, rejected |
 | Texel tuning of all evaluation weights (one weight table, L2 regularization) | +34.3 Elo |
 | SPSA of 12 search constants (null move, LMP, RFP, LMR, razoring, aspiration) | +123.2 Elo |
+| Move ordering keys computed once in `pick_next` (same bench) | +7.6% nodes/s, no match |
+| SPSA round 2 of the 12 search constants | +17.5 Elo |
 
 ## Rating
 
