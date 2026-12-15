@@ -13,7 +13,6 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 | Order losing captures (SEE < 0) after the quiet moves | | |
 | Score each move one time for each node, not in each `pick_next` comparison | | |
 | LMR: reduce less at PV nodes and for killers, more for moves with a bad history | | |
-| Counter-move heuristic | | |
 | Time management: more time when the best move changes between iterations | | |
 | Rook and queen mobility, king attacks by all pieces (tune with Texel) | | |
 
@@ -35,6 +34,7 @@ results. Merge only when the SPRT accepts H1 and the candidate has 0 abnormal en
 | SPSA of 12 search constants (null move, LMP, RFP, LMR, razoring, aspiration) | +123.2 Elo |
 | Move ordering keys computed once in `pick_next` (same bench) | +7.6% nodes/s, no match |
 | SPSA round 2 of the 12 search constants | +17.5 Elo |
+| Counter-move heuristic (counter-move first among quiet moves) | -0.1 Elo, rejected |
 
 ## Rating
 
