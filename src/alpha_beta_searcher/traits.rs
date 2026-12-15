@@ -143,6 +143,13 @@ pub trait MoveOrderer<S: GameState, M>: Clone + Send + Sync {
     fn is_losing_capture(&self, _mv: &M, _state: &S) -> bool {
         false
     }
+
+    /// The material that the move wins (positive) or loses (negative) in the exchange on its
+    /// target square, so that the search can skip moves that lose too much at low depth. Default
+    /// returns 0.
+    fn exchange_value(&self, _mv: &M, _state: &S) -> i32 {
+        0
+    }
 }
 
 /// A no-op move orderer for games without move ordering heuristics.

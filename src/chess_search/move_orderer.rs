@@ -86,6 +86,11 @@ impl MoveOrderer<Board, ChessMove> for ChessMoveOrderer {
     fn is_losing_capture(&self, mv: &ChessMove, state: &Board) -> bool {
         see(state, mv) < 0
     }
+
+    #[inline]
+    fn exchange_value(&self, mv: &ChessMove, state: &Board) -> i32 {
+        see(state, mv)
+    }
 }
 
 /// The sort key of a move: the move with the smaller key is searched first.
