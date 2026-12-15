@@ -46,3 +46,4 @@ revisions. `gauntlet.tsv` has all results.
 | --- | --- | --- |
 | 2026-12-14 | main 4df1ff9 | 2291 +/- 32 |
 | 2026-12-14 | main 56082c4 (Texel, SPSA) | 2414 +/- 25 |
+| 2026-12-15 | main 317e2c7 (order keys, SPSA round 2) | 2439 +/- 25 |
