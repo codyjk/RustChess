@@ -10,6 +10,7 @@ mod tests;
 
 pub use history_table::HistoryTable;
 pub use implementation::{
-    ChessEvaluator, ChessMoveGenerator, search_best_move, search_best_move_with_contempt,
+    ChessEvaluator, ChessMoveGenerator, clear_move_history, search_best_move,
+    search_best_move_with_contempt,
 };
 pub use move_orderer::ChessMoveOrderer;

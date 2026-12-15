@@ -189,6 +189,12 @@ pub fn search_best_move(
     search_best_move_with_contempt(context, board, 0)
 }
 
+/// Clears the move ordering history of the calling thread. The history stays between searches,
+/// so call this at the start of a new game, or between unrelated positions.
+pub fn clear_move_history() {
+    clear_history();
+}
+
 /// Searches for the best chess move. A draw by repetition scores `contempt`, from White's point
 /// of view. The board's own position history gives the earlier positions of the game.
 ///
@@ -202,9 +208,6 @@ pub fn search_best_move_with_contempt(
     board: &mut Board,
     contempt: i16,
 ) -> Result<ChessMove, SearchError> {
-    // Clear history at start of each search to prevent unbounded growth
-    clear_history();
-
     let move_generator = ChessMoveGenerator::default();
     let evaluator = ChessEvaluator::default().with_contempt(contempt);
     let move_orderer = ChessMoveOrderer;

@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use crate::alpha_beta_searcher::SearchContext;
 use crate::board::Board;
-use crate::chess_search::search_best_move;
+use crate::chess_search::{clear_move_history, search_best_move};
 
 /// A puzzle with a known best move.
 pub struct Puzzle {
@@ -343,6 +343,7 @@ pub fn run_puzzle_suite(tier_filter: Option<u8>) {
         for puzzle in &tier_puzzles {
             let mut board = Board::from_str(puzzle.fen).expect("Invalid FEN");
             let mut context = SearchContext::new(depth);
+            clear_move_history();
 
             let start = Instant::now();
             let result = search_best_move(&mut context, &mut board);

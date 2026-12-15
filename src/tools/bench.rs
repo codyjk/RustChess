@@ -13,7 +13,7 @@ use anyhow::anyhow;
 
 use crate::alpha_beta_searcher::SearchContext;
 use crate::board::Board;
-use crate::chess_search::search_best_move;
+use crate::chess_search::{clear_move_history, search_best_move};
 
 /// Default search depth of the benchmark, in plies.
 pub const DEFAULT_BENCH_DEPTH: u8 = 10;
@@ -75,9 +75,10 @@ pub fn run_bench(depth: u8) -> anyhow::Result<BenchResult> {
     for &fen in BENCH_POSITIONS {
         let mut board =
             Board::from_str(fen).map_err(|e| anyhow!("invalid bench FEN {fen}: {e:?}"))?;
-        // Clear the transposition table, the killer moves, and the statistics, so that the node
-        // count of a position does not depend on the positions before it.
+        // Clear the transposition table, the killer moves, the history, and the statistics, so
+        // that the node count of a position does not depend on the positions before it.
         context.reset_stats();
+        clear_move_history();
 
         let start = Instant::now();
         search_best_move(&mut context, &mut board)

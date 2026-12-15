@@ -15,7 +15,7 @@ use crate::board::piece::Piece;
 use crate::book::{Book, BookMove};
 use crate::chess_move::algebraic_notation::enumerate_candidate_moves_with_algebraic_notation;
 use crate::chess_move::chess_move::ChessMove;
-use crate::chess_search::search_best_move_with_contempt;
+use crate::chess_search::{clear_move_history, search_best_move_with_contempt};
 use crate::input_handler::MoveInput;
 use crate::move_generator::{self, GameEnding, MoveGenerator};
 use crate::{evaluate, tunable};
@@ -124,11 +124,13 @@ impl Engine {
         self.state = GameState::new(board);
     }
 
-    /// Prepares for a new game. Clears the transposition table, the killer moves, and the search
-    /// statistics, and sets the starting position. The settings stay.
+    /// Prepares for a new game. Clears the transposition table, the killer moves, the move
+    /// ordering history, and the search statistics, and sets the starting position. The settings
+    /// stay.
     pub fn new_game(&mut self) {
         self.state = GameState::default();
         self.search_context.reset_stats();
+        clear_move_history();
     }
 
     /// Replaces the transposition table with an empty table of about `size_mb` megabytes.
