@@ -38,30 +38,30 @@ macro_rules! tunables {
 
 tunables! {
     /// Half the width of the first aspiration window, in centipawns.
-    aspiration_window: 51, 10..=200;
+    aspiration_window: 47, 10..=200;
     /// At depth 1, drop to the quiescence search if the static evaluation is this far below
     /// alpha.
-    razor_margin: 292, 100..=800;
+    razor_margin: 281, 100..=800;
     /// The null move reduction is `nmp_reduction`, plus 1 at depth `nmp_deep_depth` or more.
     nmp_reduction: 4, 1..=6;
     /// See `nmp_reduction`.
     nmp_deep_depth: 6, 3..=12;
     /// Late move reduction: `lmr_base / 100 + ln(depth) * ln(move_count) * 100 / lmr_divisor`.
-    lmr_base: 105, 0..=200;
+    lmr_base: 116, 0..=200;
     /// See `lmr_base`.
-    lmr_divisor: 190, 100..=400;
+    lmr_divisor: 192, 100..=400;
     /// Reverse futility and futility margins at depths 1, 2, and 3.
-    rfp_margin_1: 180, 50..=500;
+    rfp_margin_1: 169, 50..=500;
     /// See `rfp_margin_1`.
-    rfp_margin_2: 464, 150..=900;
+    rfp_margin_2: 462, 150..=900;
     /// See `rfp_margin_1`.
-    rfp_margin_3: 906, 300..=1500;
+    rfp_margin_3: 905, 300..=1500;
     /// Late move pruning: the number of quiet moves to search at depths 1, 2, and 3.
-    lmp_moves_1: 8, 2..=12;
+    lmp_moves_1: 10, 2..=12;
     /// See `lmp_moves_1`.
     lmp_moves_2: 8, 3..=20;
     /// See `lmp_moves_1`.
-    lmp_moves_3: 14, 5..=30;
+    lmp_moves_3: 15, 5..=30;
     /// The time for a move is the remaining time divided by `time_divisor`, plus
     /// `time_increment_percent` of the increment.
     time_divisor: 30, 10..=60;
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn test_functions_return_defaults() {
-        assert_eq!(aspiration_window(), 51);
+        assert_eq!(aspiration_window(), 47);
         assert_eq!(contempt(), 25);
     }
 }
