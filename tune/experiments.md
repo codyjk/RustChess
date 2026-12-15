@@ -13,7 +13,8 @@ typical results in other engines, not predictions.
 
 | Idea | Branch | Status |
 | --- | --- | --- |
-| Continuation history: score quiet moves by the previous 1 and 2 moves (+20 to 50) | | |
+| Keep the history tables between searches (gravity bounds them now); clear them at `ucinewgame` | | |
+| Continuation history again, with the tables kept between searches | | |
 | Time management: score drops, node share of the best move | | |
 | Improving flag: prune more when the static evaluation is worse than 2 plies before (+10 to 20) | | |
 | Singular extensions: extend the TT move when all other moves are clearly worse (+15 to 40) | | |
@@ -48,6 +49,7 @@ typical results in other engines, not predictions.
 | LMR: one ply less at PV nodes | -2.1 Elo, rejected |
 | History malus and gravity | +62.6 Elo |
 | Soft time limit scaled by best-move stability (140% to 70%) | -0.5 Elo, rejected |
+| Continuation history (1 and 2 plies back), cleared at each search | -4.1 Elo, rejected |
 
 ## Rating
 
