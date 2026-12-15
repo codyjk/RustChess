@@ -13,9 +13,8 @@ typical results in other engines, not predictions.
 
 | Idea | Branch | Status |
 | --- | --- | --- |
-| History malus and gravity: lower the history of quiet moves searched before the cutoff move, and keep the scores bounded (+10 to 30) | | |
 | Continuation history: score quiet moves by the previous 1 and 2 moves (+20 to 50) | | |
-| Time management: less time when the best move stays the same, more when it changes or the score falls (+15 to 30) | | |
+| Time management: score drops, node share of the best move | | |
 | Improving flag: prune more when the static evaluation is worse than 2 plies before (+10 to 20) | | |
 | Singular extensions: extend the TT move when all other moves are clearly worse (+15 to 40) | | |
 | Correction history: correct the static evaluation by the error seen in similar positions (+10 to 30) | | |
@@ -47,6 +46,8 @@ typical results in other engines, not predictions.
 | Counter-move heuristic (counter-move first among quiet moves) | -0.1 Elo, rejected |
 | Losing captures (SEE < 0) ordered after the quiet moves | -7.8 Elo, rejected |
 | LMR: one ply less at PV nodes | -2.1 Elo, rejected |
+| History malus and gravity | +62.6 Elo |
+| Soft time limit scaled by best-move stability (140% to 70%) | -0.5 Elo, rejected |
 
 ## Rating
 
