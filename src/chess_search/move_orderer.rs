@@ -15,11 +15,11 @@ use crate::prelude::*;
 
 static HISTORY_TABLE: ThreadLocal<RefCell<HistoryTable>> = ThreadLocal::new();
 
-fn get_history_score(from: Square, to: Square) -> u32 {
-    HISTORY_TABLE
+/// Calls `f` with the history table of this thread.
+fn with_history<R>(f: impl FnOnce(&HistoryTable) -> R) -> R {
+    f(&HISTORY_TABLE
         .get_or(|| RefCell::new(HistoryTable::new()))
-        .borrow()
-        .score(from, to)
+        .borrow())
 }
 
 /// Records a history cutoff for a quiet move.
@@ -45,17 +45,21 @@ pub struct ChessMoveOrderer;
 impl MoveOrderer<Board, ChessMove> for ChessMoveOrderer {
     #[inline]
     fn order_moves(&self, moves: &mut [ChessMove], state: &Board) {
-        moves.sort_by(|a, b| compare_moves(a, b, state));
+        with_history(|history| moves.sort_by_key(|m| move_key(m, state, history)));
     }
 
+    /// Computes the key of each remaining move one time, and swaps the move with the smallest
+    /// key to `index`. Of equal keys, the first one wins, as in a stable sort.
     #[inline]
     fn pick_next(&self, moves: &mut [ChessMove], index: usize, state: &Board) {
         if index + 1 >= moves.len() {
             return;
         }
-        let best_idx = (index..moves.len())
-            .min_by(|&a, &b| compare_moves(&moves[a], &moves[b], state))
-            .unwrap_or(index);
+        let best_idx = with_history(|history| {
+            (index..moves.len())
+                .min_by_key(|&i| move_key(&moves[i], state, history))
+                .unwrap_or(index)
+        });
         if best_idx != index {
             moves.swap(index, best_idx);
         }
@@ -75,26 +79,26 @@ impl MoveOrderer<Board, ChessMove> for ChessMoveOrderer {
     }
 }
 
-fn compare_moves(a: &ChessMove, b: &ChessMove, board: &Board) -> std::cmp::Ordering {
-    use std::cmp::Ordering;
+/// The sort key of a move: the move with the smaller key is searched first.
+///
+/// 1. Captures, the best MVV-LVA score first.
+/// 2. Promotions that do not capture.
+/// 3. Quiet moves, the highest history score first, then by piece type.
+type MoveKey = (u8, i64, u8);
 
-    // 1. Use MVV-LVA (Most Valuable Victim - Least Valuable Attacker) for captures
-    match (is_capture(a), is_capture(b)) {
-        (true, true) => {
-            // Both are captures - use MVV-LVA ordering
-            let score_a = mvv_lva_score(a, board);
-            let score_b = mvv_lva_score(b, board);
-            // Higher score is better, so reverse comparison for ascending sort
-            score_b.cmp(&score_a)
-        }
-        (true, false) => Ordering::Less,
-        (false, true) => Ordering::Greater,
-        (false, false) => compare_move_types(a, b, board),
+fn move_key(chess_move: &ChessMove, board: &Board, history: &HistoryTable) -> MoveKey {
+    if chess_move.captures().is_some() {
+        return (0, -i64::from(mvv_lva_score(chess_move, board)), 0);
     }
-}
-
-fn is_capture(chess_move: &ChessMove) -> bool {
-    chess_move.captures().is_some()
+    if let ChessMove::PawnPromotion(_) = chess_move {
+        return (1, 0, 0);
+    }
+    let score = history.score(chess_move.from_square(), chess_move.to_square());
+    (
+        2,
+        -i64::from(score),
+        piece_priority(get_piece_type(chess_move, board)),
+    )
 }
 
 /// MVV-LVA (Most Valuable Victim - Least Valuable Attacker) scoring.
@@ -115,28 +119,6 @@ fn mvv_lva_score(chess_move: &ChessMove, board: &Board) -> i32 {
     victim_value * 10 - attacker_value
 }
 
-fn compare_move_types(a: &ChessMove, b: &ChessMove, board: &Board) -> std::cmp::Ordering {
-    use std::cmp::Ordering;
-
-    match (a, b) {
-        (ChessMove::PawnPromotion(_), ChessMove::PawnPromotion(_)) => Ordering::Equal,
-        (ChessMove::PawnPromotion(_), _) => Ordering::Less,
-        (_, ChessMove::PawnPromotion(_)) => Ordering::Greater,
-        _ => {
-            // For quiet moves, use history heuristic
-            let history_a = get_history_score(a.from_square(), a.to_square());
-            let history_b = get_history_score(b.from_square(), b.to_square());
-            match history_a.cmp(&history_b) {
-                Ordering::Equal => {
-                    compare_piece_types(get_piece_type(a, board), get_piece_type(b, board))
-                }
-                // A higher history score is better, so reverse the order for an ascending sort.
-                other => other.reverse(),
-            }
-        }
-    }
-}
-
 fn get_piece_type(chess_move: &ChessMove, board: &Board) -> Option<Piece> {
     match chess_move {
         ChessMove::Standard(m) => board.get(m.from_square()).map(|(piece, _)| piece),
@@ -145,16 +127,15 @@ fn get_piece_type(chess_move: &ChessMove, board: &Board) -> Option<Piece> {
     }
 }
 
-fn compare_piece_types(a: Option<Piece>, b: Option<Piece>) -> std::cmp::Ordering {
-    let piece_priority = |piece: Option<Piece>| match piece {
+/// The order of quiet moves with the same history score: a smaller number is searched first.
+fn piece_priority(piece: Option<Piece>) -> u8 {
+    match piece {
         Some(Piece::Rook) => 0,
         Some(Piece::Knight) => 1,
         Some(Piece::Bishop) => 2,
         Some(Piece::Pawn) => 3,
         _ => 4,
-    };
-
-    piece_priority(a).cmp(&piece_priority(b))
+    }
 }
 
 #[cfg(test)]
