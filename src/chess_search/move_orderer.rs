@@ -30,6 +30,11 @@ pub(super) fn record_history_cutoff(from: Square, to: Square, depth: u8) {
         .record_cutoff(from, to, depth);
 }
 
+/// Records a history failure for a quiet move.
+fn record_history_failure(from: Square, to: Square, depth: u8) {
+    with_history(|history| history.record_failure(from, to, depth));
+}
+
 /// Clears the history table.
 pub(super) fn clear_history() {
     if let Some(storage) = HISTORY_TABLE.get() {
@@ -71,6 +76,10 @@ impl MoveOrderer<Board, ChessMove> for ChessMoveOrderer {
         if !mv.is_tactical(_state) {
             record_history_cutoff(mv.from_square(), mv.to_square(), depth);
         }
+    }
+
+    fn record_quiet_failure(&self, mv: &ChessMove, _state: &Board, depth: u8) {
+        record_history_failure(mv.from_square(), mv.to_square(), depth);
     }
 
     #[inline]

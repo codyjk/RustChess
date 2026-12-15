@@ -133,6 +133,11 @@ pub trait MoveOrderer<S: GameState, M>: Clone + Send + Sync {
     /// move ordering heuristics (e.g., history table). Default does nothing.
     fn record_cutoff(&self, _mv: &M, _state: &S, _depth: u8) {}
 
+    /// Called for each non-tactical move that was searched before a non-tactical move caused a
+    /// beta cutoff in the same node. Can be used to lower the history of the move. Default does
+    /// nothing.
+    fn record_quiet_failure(&self, _mv: &M, _state: &S, _depth: u8) {}
+
     /// Whether a tactical move loses material, so that the quiescence search can skip it.
     /// Default returns false.
     fn is_losing_capture(&self, _mv: &M, _state: &S) -> bool {

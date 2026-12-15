@@ -1523,6 +1523,8 @@ where
     let futility_margin = evaluator.rfp_margin(depth);
     let do_futility = futility_margin.is_some() && !skip_speculative_pruning;
 
+    // The indexes of the non-tactical moves searched so far, for the history malus at a cutoff.
+    let mut searched_quiets: SmallVec<[usize; 32]> = SmallVec::new();
     let moves = candidates.as_mut();
     for i in 0..moves.len() {
         // Incrementally select the best remaining move for positions beyond those
@@ -1533,6 +1535,7 @@ where
         let game_move = &moves[i];
         move_count += 1;
         let is_first_move = move_count == 1;
+        let is_tactical = game_move.is_tactical(state);
 
         let score = if is_first_move {
             // Search first move with full window
@@ -1553,7 +1556,6 @@ where
             })?
         } else {
             // Late Move Reductions (LMR): Reduce depth for late non-tactical moves
-            let is_tactical = game_move.is_tactical(state);
 
             // Futility pruning: skip quiet moves at shallow depths that can't
             // possibly raise the score to alpha (maximizing) or lower it to
@@ -1706,7 +1708,15 @@ where
             // Beta cutoff - store killer move and notify move orderer
             context.store_killer(ply, game_move.clone());
             move_orderer.record_cutoff(game_move, state, depth);
+            if !is_tactical {
+                for &j in &searched_quiets {
+                    move_orderer.record_quiet_failure(&moves[j], state, depth);
+                }
+            }
             break;
+        }
+        if !is_tactical {
+            searched_quiets.push(i);
         }
     }
 
