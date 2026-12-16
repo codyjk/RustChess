@@ -855,7 +855,7 @@ mod tests {
             ("Threads", "0"),
             ("Threads", "257"),
             ("OwnBook", "yes"),
-            ("Contempt", "10"),
+            ("NoSuchOption", "10"),
         ] {
             let response = set_option(&mut protocol, name, value);
             assert!(

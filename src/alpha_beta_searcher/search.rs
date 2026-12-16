@@ -899,13 +899,6 @@ where
     Ok(best_move)
 }
 
-/// The largest depth of SEE pruning.
-const SEE_PRUNING_DEPTH: u8 = 8;
-/// A quiet move is pruned if its exchange loses more than this times the depth.
-const SEE_QUIET_MARGIN: i32 = 60;
-/// A capture is pruned if its exchange loses more than this times the depth squared.
-const SEE_CAPTURE_MARGIN: i32 = 25;
-
 #[allow(clippy::too_many_arguments)]
 fn search_root_sequential<S, G, E, O, C>(
     context: &SearchContext<G::Move>,
@@ -1596,12 +1589,12 @@ where
             // SEE pruning: at low depth, skip moves that lose more material in the exchange on
             // their target square than the depth allows: a quiet move that puts a piece where it
             // is lost, or a capture that loses material.
-            if !in_check && depth <= SEE_PRUNING_DEPTH {
+            if !in_check && i32::from(depth) <= tunable::see_pruning_depth() {
                 let depth = i32::from(depth);
                 let limit = if is_tactical {
-                    -SEE_CAPTURE_MARGIN * depth * depth
+                    -tunable::see_capture_margin() * depth * depth
                 } else {
-                    -SEE_QUIET_MARGIN * depth
+                    -tunable::see_quiet_margin() * depth
                 };
                 if move_orderer.exchange_value(game_move, state) < limit {
                     continue;

@@ -62,6 +62,16 @@ tunables! {
     lmp_moves_2: 8, 3..=20;
     /// See `lmp_moves_1`.
     lmp_moves_3: 15, 5..=30;
+    /// The largest depth of SEE pruning.
+    ///
+    /// At depth `see_pruning_depth` or less, the search skips a quiet move whose exchange loses
+    /// more than `see_quiet_margin * depth`, or a capture whose exchange loses more than
+    /// `see_capture_margin * depth^2`.
+    see_pruning_depth: 8, 3..=12;
+    /// See `see_pruning_depth`.
+    see_quiet_margin: 60, 20..=200;
+    /// See `see_pruning_depth`.
+    see_capture_margin: 25, 5..=100;
     /// The time for a move is the remaining time divided by `time_divisor`, plus
     /// `time_increment_percent` of the increment.
     time_divisor: 30, 10..=60;
