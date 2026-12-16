@@ -17,7 +17,6 @@ typical results in other engines, not predictions.
 | Singular extensions, cheaper: an excluded-move search with the node's own pruning and LMR, a larger margin, and multi-cut | | |
 | Correction history: correct the static evaluation by the error seen in similar positions (+10 to 30) | | |
 | Tune the SEE pruning margins (60 per depth for quiet moves, 25 per depth squared for captures) with SPSA | | |
-| Capture history: order captures by their history as well as MVV-LVA | | |
 | ProbCut: prune when a shallow search of good captures beats beta by a margin | | |
 | LMR: reduce more for moves with a bad history, less for killers | | |
 | Rook and queen mobility, king attacks by all pieces (tune with Texel) | | |
@@ -53,6 +52,7 @@ typical results in other engines, not predictions.
 | Improving flag: one more LMR ply when not improving, RFP margin 25% smaller when improving | -39.8 Elo, rejected |
 | Singular extensions: each other move at half depth, margin 2 per ply, depth 8 or more | -25.2 Elo, rejected |
 | Improving flag, RFP margin only (25% smaller when improving) | -41.5 Elo, rejected |
+| Capture history (piece, target, victim) added to MVV-LVA / 16, with a malus | -10.2 Elo, rejected |
 
 ## Rating
 
