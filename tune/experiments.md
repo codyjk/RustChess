@@ -13,7 +13,6 @@ typical results in other engines, not predictions.
 
 | Idea | Branch | Status |
 | --- | --- | --- |
-| Continuation history again, with the tables kept between searches | | |
 | Time management: score drops, node share of the best move | | |
 | Improving flag: prune more when the static evaluation is worse than 2 plies before (+10 to 20) | | |
 | Singular extensions: extend the TT move when all other moves are clearly worse (+15 to 40) | | |
@@ -51,6 +50,7 @@ typical results in other engines, not predictions.
 | Continuation history (1 and 2 plies back), cleared at each search | -4.1 Elo, rejected |
 | SEE pruning in the main search, depth 8 or less | +23.5 Elo |
 | Keep the history between searches, clear it at `ucinewgame` | +12.4 Elo |
+| Continuation history, kept between searches | -5.7 Elo, rejected |
 
 ## Rating
 
