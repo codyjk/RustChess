@@ -14,7 +14,7 @@ typical results in other engines, not predictions.
 | Idea | Branch | Status |
 | --- | --- | --- |
 | Time management: score drops, node share of the best move | | |
-| Improving flag: prune more when the static evaluation is worse than 2 plies before (+10 to 20) | | |
+| Improving flag, smaller: only the RFP margin, with the static evaluation computed only where RFP needs it | | |
 | Singular extensions: extend the TT move when all other moves are clearly worse (+15 to 40) | | |
 | Correction history: correct the static evaluation by the error seen in similar positions (+10 to 30) | | |
 | Tune the SEE pruning margins (60 per depth for quiet moves, 25 per depth squared for captures) with SPSA | | |
@@ -51,6 +51,7 @@ typical results in other engines, not predictions.
 | SEE pruning in the main search, depth 8 or less | +23.5 Elo |
 | Keep the history between searches, clear it at `ucinewgame` | +12.4 Elo |
 | Continuation history, kept between searches | -5.7 Elo, rejected |
+| Improving flag: one more LMR ply when not improving, RFP margin 25% smaller when improving | -39.8 Elo, rejected |
 
 ## Rating
 
