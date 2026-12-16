@@ -14,7 +14,6 @@ typical results in other engines, not predictions.
 | Idea | Branch | Status |
 | --- | --- | --- |
 | Time management: score drops, node share of the best move | | |
-| Improving flag, smaller: only the RFP margin, with the static evaluation computed only where RFP needs it | | |
 | Singular extensions, cheaper: an excluded-move search with the node's own pruning and LMR, a larger margin, and multi-cut | | |
 | Correction history: correct the static evaluation by the error seen in similar positions (+10 to 30) | | |
 | Tune the SEE pruning margins (60 per depth for quiet moves, 25 per depth squared for captures) with SPSA | | |
@@ -53,6 +52,7 @@ typical results in other engines, not predictions.
 | Continuation history, kept between searches | -5.7 Elo, rejected |
 | Improving flag: one more LMR ply when not improving, RFP margin 25% smaller when improving | -39.8 Elo, rejected |
 | Singular extensions: each other move at half depth, margin 2 per ply, depth 8 or more | -25.2 Elo, rejected |
+| Improving flag, RFP margin only (25% smaller when improving) | -41.5 Elo, rejected |
 
 ## Rating
 
