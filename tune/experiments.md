@@ -13,7 +13,6 @@ typical results in other engines, not predictions.
 
 | Idea | Branch | Status |
 | --- | --- | --- |
-| Keep the history tables between searches (gravity bounds them now); clear them at `ucinewgame` | | |
 | Continuation history again, with the tables kept between searches | | |
 | Time management: score drops, node share of the best move | | |
 | Improving flag: prune more when the static evaluation is worse than 2 plies before (+10 to 20) | | |
@@ -51,6 +50,7 @@ typical results in other engines, not predictions.
 | Soft time limit scaled by best-move stability (140% to 70%) | -0.5 Elo, rejected |
 | Continuation history (1 and 2 plies back), cleared at each search | -4.1 Elo, rejected |
 | SEE pruning in the main search, depth 8 or less | +23.5 Elo |
+| Keep the history between searches, clear it at `ucinewgame` | +12.4 Elo |
 
 ## Rating
 
