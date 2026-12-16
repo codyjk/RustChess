@@ -15,7 +15,7 @@ typical results in other engines, not predictions.
 | --- | --- | --- |
 | Time management: score drops, node share of the best move | | |
 | Improving flag, smaller: only the RFP margin, with the static evaluation computed only where RFP needs it | | |
-| Singular extensions: extend the TT move when all other moves are clearly worse (+15 to 40) | | |
+| Singular extensions, cheaper: an excluded-move search with the node's own pruning and LMR, a larger margin, and multi-cut | | |
 | Correction history: correct the static evaluation by the error seen in similar positions (+10 to 30) | | |
 | Tune the SEE pruning margins (60 per depth for quiet moves, 25 per depth squared for captures) with SPSA | | |
 | Capture history: order captures by their history as well as MVV-LVA | | |
@@ -52,6 +52,7 @@ typical results in other engines, not predictions.
 | Keep the history between searches, clear it at `ucinewgame` | +12.4 Elo |
 | Continuation history, kept between searches | -5.7 Elo, rejected |
 | Improving flag: one more LMR ply when not improving, RFP margin 25% smaller when improving | -39.8 Elo, rejected |
+| Singular extensions: each other move at half depth, margin 2 per ply, depth 8 or more | -25.2 Elo, rejected |
 
 ## Rating
 
