@@ -72,7 +72,8 @@ chess web
 This starts a local web server and opens the board in your default browser. Make moves by
 clicking or by dragging the pieces. Buttons take back a move, make the engine move now, and
 flip the board. A new game can start from any FEN position, with you as White, Black, or a random
-side.
+side. The Debug panel is collapsed at first. It shows the FEN, the static evaluation, and
+the engine settings. It also shows the depth, score, nodes, and speed of the last engine search.
 
 The game stays on the server, so you can reload the page or open it in more tabs. Only this
 computer can connect, unless you set `--host`. Stop the server with Ctrl-C. Run

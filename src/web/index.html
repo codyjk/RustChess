@@ -29,12 +29,12 @@
     color: var(--ink);
     background: #fff;
   }
+  /* Narrow screens: the side column is below the board. */
   main {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 24px;
+    display: grid;
+    grid-template-columns: var(--board);
     justify-content: center;
-    align-items: flex-start;
+    gap: 24px;
     padding: 20px 12px;
   }
   .side-label {
@@ -157,7 +157,6 @@
 
   /* Panel */
   aside {
-    width: min(320px, 94vw);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -202,7 +201,7 @@
     margin: 0;
     padding: 8px 0;
     list-style: none;
-    max-height: min(360px, 40vh);
+    height: 240px;
     overflow-y: auto;
     border: 1px solid var(--line);
     border-radius: 6px;
@@ -221,6 +220,66 @@
     min-height: 20px;
     color: #b3261e;
     font-size: 14px;
+  }
+
+  /* Debug panel */
+  #debug {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  #debug summary {
+    padding: 8px 12px;
+    cursor: pointer;
+    color: var(--muted);
+    font-weight: 600;
+    user-select: none;
+  }
+  #debug[open] summary { border-bottom: 1px solid var(--line); }
+  #debug dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 12px;
+    margin: 0;
+    padding: 10px 12px;
+    max-height: calc(var(--board) * 0.55);
+    overflow-y: auto;
+  }
+
+  /* Wide screens: the side column is next to the board and has the same height. The move list
+     takes the free space below the debug panel and scrolls. So a long game does not move the
+     panel, and an open panel makes the move list shorter. */
+  @media (min-width: 1010px) {
+    main { grid-template-columns: var(--board) 320px; }
+    aside {
+      /* The column does not make the row taller than the board. */
+      contain: size;
+      height: 100%;
+    }
+    #moves { flex: 1 1 0; min-height: 0; height: auto; }
+  }
+  #debug dt { color: var(--muted); }
+  #debug dd {
+    margin: 0;
+    min-width: 0;
+    font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace;
+    overflow-wrap: anywhere;
+  }
+  #debug dt.section {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  #debug button.copy {
+    margin-left: 6px;
+    padding: 0 6px;
+    font: 11px system-ui, sans-serif;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--accent);
+    cursor: pointer;
   }
 
   /* New game dialog */
@@ -280,6 +339,10 @@
       <button type="button" class="action" id="flip" data-testid="flip">Flip board</button>
     </div>
     <div id="message" data-testid="message" role="alert"></div>
+    <details id="debug" data-testid="debug">
+      <summary>Debug</summary>
+      <dl id="debug-list" data-testid="debug-list"></dl>
+    </details>
     <ol id="moves" data-testid="moves"></ol>
   </aside>
 </main>
@@ -314,6 +377,7 @@ const FLIP_KEY = "chess.flipped";
 const POLL_THINKING_MS = 250;
 const POLL_IDLE_MS = 1500;
 const MATE_THRESHOLD = 15000;
+const DEBUG_KEY = "chess.debug";
 
 const boardEl = document.getElementById("board");
 const promotionEl = document.getElementById("promotion");
@@ -330,6 +394,7 @@ let pendingPromotion = null;  // { from, to }
 let messageTimer = null;
 let pollTimer = null;
 let busy = false;      // true while a request that changes the game is open
+let thinkingSince = 0; // when the page first saw the engine think, from performance.now()
 
 // ---- Server ----
 
@@ -379,6 +444,7 @@ async function poll() {
 function setState(next, force) {
   if (!next) return;
   if (state && next.version === state.version && !force) return;
+  if (next.thinking && !(state && state.thinking)) thinkingSince = performance.now();
   state = next;
   if (!canMove() || !movesFrom(selected).length) selected = null;
   closePromotion();
@@ -518,6 +584,7 @@ function renderPanel() {
   document.getElementById("new-game").disabled = busy;
 
   renderMoves();
+  renderDebug();
 }
 
 /** The side that played the move at `index` of the history. */
@@ -540,20 +607,137 @@ function statusText() {
   }
 }
 
+/** Formats a score in centipawns from White's point of view, for example "+0.35". */
+function scoreText(score) {
+  // The engine's mate score is 16383 less the distance to mate.
+  if (Math.abs(score) >= MATE_THRESHOLD) return score > 0 ? "White mates" : "Black mates";
+  return `${score > 0 ? "+" : ""}${(score / 100).toFixed(2)}`;
+}
+
 function evalText() {
   for (let i = state.history.length - 1; i >= 0; i--) {
     const score = state.history[i].score;
-    if (score !== null && score !== undefined) {
-      // The engine's mate score is 16383 less the distance to mate.
-      if (Math.abs(score) >= MATE_THRESHOLD) {
-        return score > 0 ? "Eval: White mates" : "Eval: Black mates";
-      }
-      const pawns = (score / 100).toFixed(2);
-      return `Eval: ${score > 0 ? "+" : ""}${pawns}`;
-    }
+    if (score !== null && score !== undefined) return `Eval: ${scoreText(score)}`;
   }
   return "";
 }
+
+// ---- Debug panel ----
+
+const debugEl = document.getElementById("debug");
+const debugList = document.getElementById("debug-list");
+debugEl.open = localStorage.getItem(DEBUG_KEY) === "open";
+debugEl.addEventListener("toggle", () => {
+  localStorage.setItem(DEBUG_KEY, debugEl.open ? "open" : "closed");
+});
+// Keep the newest move in view when the panel changes the height of the move list.
+new ResizeObserver(() => { movesEl.scrollTop = movesEl.scrollHeight; }).observe(movesEl);
+
+function number(value) {
+  return value.toLocaleString("en-US");
+}
+
+/** The UCI command that sets up the current game in any UCI engine. */
+function uciPosition() {
+  const moves = state.history.map((move) => move.uci);
+  return `position fen ${state.start_fen}${moves.length ? " moves " + moves.join(" ") : ""}`;
+}
+
+function searchTimeText() {
+  if (!state.thinking) return "idle";
+  return `searching for ${((performance.now() - thinkingSince) / 1000).toFixed(1)} s`;
+}
+
+function debugRows() {
+  const debug = state.debug;
+  const settings = debug.settings;
+  const limit = settings.movetime_ms !== null ? `movetime ${number(settings.movetime_ms)} ms`
+    : `depth ${settings.depth}`;
+  const rows = [
+    ["section", "Position"],
+    ["Version", String(state.version)],
+    ["Side to move", sideName(state.turn) + (state.in_check ? ", in check" : "")],
+    ["FEN", state.fen, "fen"],
+    ["Start FEN", state.start_fen],
+    ["UCI", uciPosition(), "uci"],
+    ["Hash", `0x${debug.position_hash}`],
+    ["Static eval", scoreText(debug.static_eval)],
+    ["Halfmove clock", state.fen.split(" ")[4] || "0"],
+    ["section", "Engine"],
+    ["Settings", `${limit}, book ${settings.book ? "on" : "off"}, ${settings.threads} threads`],
+    ["Status", searchTimeText(), "search-time"],
+  ];
+  const report = debug.last_search;
+  if (!report) {
+    rows.push(["Last move", "none in this game"]);
+    return rows;
+  }
+  const label = `${report.san} (ply ${report.ply}${report.stopped ? ", stopped" : ""})`;
+  if (report.source === "book") {
+    rows.push(["Last move", `${label}, from the opening book`]);
+    return rows;
+  }
+  rows.push(
+    ["Last move", label],
+    ["Depth", report.completed_depth === null ? "none" : String(report.completed_depth)],
+    ["Score", report.score === null ? "none" : scoreText(report.score)],
+    ["Nodes", number(report.nodes)],
+    ["Time", `${number(report.time_ms)} ms`],
+    ["Speed", `${number(report.nodes_per_second)} nodes/s`],
+    ["TT fill", `${(report.tt_fill_permille / 10).toFixed(1)} %`],
+  );
+  return rows;
+}
+
+function renderDebug() {
+  debugList.replaceChildren();
+  for (const [label, value, key] of debugRows()) {
+    if (label === "section") {
+      const dt = document.createElement("dt");
+      dt.className = "section";
+      dt.textContent = value;
+      debugList.appendChild(dt);
+      continue;
+    }
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    const text = document.createElement("span");
+    text.textContent = value;
+    dd.appendChild(text);
+    if (key) {
+      dd.dataset.debug = key;
+      text.dataset.value = "";
+    }
+    if (key === "fen" || key === "uci") {
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "copy";
+      copy.textContent = "Copy";
+      copy.dataset.testid = `copy-${key}`;
+      copy.addEventListener("click", () => copyText(value, copy));
+      dd.appendChild(copy);
+    }
+    debugList.append(dt, dd);
+  }
+}
+
+async function copyText(text, button) {
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = "Copied";
+  } catch (error) {
+    button.textContent = "Cannot copy";
+  }
+  setTimeout(() => { button.textContent = "Copy"; }, 1500);
+}
+
+// While the engine thinks, update the search time in the open panel.
+setInterval(() => {
+  if (!state || !state.thinking || !debugEl.open) return;
+  const cell = debugList.querySelector('[data-debug="search-time"] [data-value]');
+  if (cell) cell.textContent = searchTimeText();
+}, 200);
 
 function renderMoves() {
   movesEl.replaceChildren();

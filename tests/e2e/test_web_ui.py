@@ -227,3 +227,62 @@ def test_full_game_by_clicks(page: Page, start_server: StartServer) -> None:
     wait_for_player_turn(page)
     final = api_state(page, server.url)
     assert len(final["history"]) >= 24 or final["status"] != "playing"
+
+
+def test_debug_panel(page: Page, start_server: StartServer) -> None:
+    """The debug panel starts collapsed, shows the engine data, and stays open after a reload."""
+    server = start_server()
+    page.goto(server.url)
+    panel = page.get_by_test_id("debug")
+    expect(panel).not_to_have_attribute("open", re.compile(".*"))
+    expect(page.get_by_test_id("debug-list")).to_be_hidden()
+
+    panel.locator("summary").click()
+    debug = page.get_by_test_id("debug-list")
+    expect(debug).to_be_visible()
+    expect(debug.locator('[data-debug="fen"]')).to_contain_text(api_state(page, server.url)["fen"])
+    expect(debug).to_contain_text("depth 2, book off")
+    expect(debug).to_contain_text("none in this game")
+
+    click_move(page, "e2", "e4")
+    wait_for_player_turn(page)
+    state = api_state(page, server.url)
+    report = state["debug"]["last_search"]
+    expect(debug).to_contain_text(f"{report['san']} (ply 2)")
+    expect(debug).to_contain_text(f"{report['nodes']:,}")
+    expect(debug.locator('[data-debug="uci"]')).to_contain_text(
+        f"position fen {state['start_fen']} moves e2e4 {state['history'][1]['uci']}"
+    )
+
+    page.reload()
+    expect(page.get_by_test_id("debug-list")).to_be_visible()
+
+
+def test_debug_panel_does_not_move(page: Page, start_server: StartServer) -> None:
+    """A long game and an open panel do not move the debug panel on a wide screen."""
+    server = start_server(depth=1)
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(server.url)
+    panel = page.get_by_test_id("debug")
+
+    def panel_top() -> float:
+        box = panel.bounding_box()
+        assert box is not None
+        return box["y"]
+
+    start = panel_top()
+    for _ in range(20):
+        wait_for_player_turn(page)
+        state = api_state(page, server.url)
+        if state["status"] != "playing":
+            break
+        move = state["legal_moves"][-1]
+        click_move(page, move["from"], move["to"])
+        if move["promotion"]:
+            page.get_by_test_id(f"promote-{move['promotion']}").click()
+        expect(page.locator("#board")).not_to_have_attribute("data-version", str(state["version"]))
+    wait_for_player_turn(page)
+    assert panel_top() == start
+    panel.locator("summary").click()
+    expect(page.get_by_test_id("debug-list")).to_be_visible()
+    assert panel_top() == start
