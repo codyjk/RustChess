@@ -157,6 +157,10 @@ impl WebSession {
     /// Returns `BadRequest` for an illegal move, `Conflict` if the version is old or it is not the
     /// player's turn, and `Unavailable` if the engine thread stopped.
     pub fn make_move(&self, request: MoveRequest) -> Result<GameState, ApiError> {
+        // During a search, the worker reads no commands. Reply at once.
+        if self.state().thinking {
+            return Err(conflict("the engine is thinking"));
+        }
         self.send(|reply| Command::Move(request, reply))
     }
 
@@ -540,6 +544,19 @@ mod tests {
         assert!(state.history.is_empty(), "{:?}", state.history);
         assert!(!state.thinking);
         assert_eq!(state.turn, Side::White);
+    }
+
+    #[test]
+    fn test_move_while_the_engine_thinks_is_a_conflict_at_once() {
+        let session = start(STARTING_POSITION_FEN, SideChoice::White, ENDLESS_DEPTH);
+        let state = play(&session, "e2e4").unwrap();
+        let result = session.make_move(MoveRequest {
+            uci: "d2d4".to_string(),
+            version: state.version,
+        });
+        assert!(matches!(result, Err(ApiError::Conflict(_))), "{result:?}");
+        session.stop();
+        idle(&session);
     }
 
     #[test]
