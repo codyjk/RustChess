@@ -91,7 +91,11 @@ make mutants FILE=src/move_generator/rules.rs
 # lock-free table has a data race, which is undefined behavior in Rust.
 make miri
 
-# Run the same checks as CI (lint, rustdoc, docs, deps, test, perft)
+# Browser tests of the web UI (`chess web`) with Playwright and headless Chromium.
+# The first run downloads Chromium. CI runs these tests in a separate job.
+make e2e
+
+# Run the same checks as the CI check job (lint, rustdoc, docs, deps, test, perft)
 make ci
 
 # Profile the search and the evaluation (chess dev bench) with samply

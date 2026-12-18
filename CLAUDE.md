@@ -21,7 +21,8 @@ make perft            # Perft depth 5 must equal 129421093
 make perft-suite      # Published perft counts + independent rules oracle (move_generator/perft_tests.rs), release, ~2 min
 make deps             # cargo machete (unused deps) + cargo deny (advisories, bans, licenses, sources); needs network
 make pre-commit       # lint + test
-make ci               # lint + rustdoc + docs + deps + test + perft (the same checks as GitHub Actions)
+make ci               # lint + rustdoc + docs + deps + test + perft (the CI check job)
+make e2e              # Browser tests of `chess web` (tests/e2e, Playwright, headless Chromium); the CI e2e job
 make profile          # samply CPU profile of `chess dev bench` (search and evaluation)
 make coverage         # cargo-llvm-cov HTML report in target/llvm-cov/html
 make mutants          # cargo-mutants on the diff from main (FILE=path for one file; slow)
@@ -55,11 +56,12 @@ Three-layer design separating generic search from chess-specific logic:
 - **`diagnostics/`**: Leaf utility (no `crate::` imports). Any layer can call `MemoryProfiler`. Calls in hot paths (`Board::clone`, `MoveGenerator::new`) are behind `#[cfg(feature = "instrumentation")]`.
 - **`precompile/`**: Build script (`build = "precompile/src/main.rs"`) generates Zobrist hash tables, magic bitboard lookup tables, and opening book at compile time. The random number generator has a fixed seed, so each build makes the same tables and the same bench node count.
 - **`common/`**: `Bitboard` (u64 wrapper) and `Square` (u8 newtype) shared between engine and precompiler
-- **`game/`**: Game loop with `InputSource`/`GameRenderer` trait abstractions for I/O modularity. `game/session.rs` runs games and switches modes.
+- **`game/`**: Game loop with `InputSource`/`GameRenderer` trait abstractions for I/O modularity. `game/session.rs` runs games and switches modes. `Engine` has no terminal code: each move method also switches the turn and records the repetition hash. `GameRecord` (start FEN + UCI moves) rebuilds a game (`load_record`, `undo`), and `GameSnapshot` is a read-only view for UIs. The search clears the stop flag when it ends, so a stop that comes before the search starts still stops it.
+- **`web/`**: Browser UI for `chess web`. `session.rs` owns one `Engine` on a worker thread. HTTP handlers send it commands on a channel. They read the published `GameState` (JSON), whose version goes up on each change. `server.rs` is a `tiny_http` server: `GET /api/state`, `POST /api/move|undo|new|stop`; it rejects other hosts and origins and non-JSON posts. `index.html` is the page (plain JavaScript, built in with `include_str!`). The server sends the legal moves, so the page has no chess rules.
 - **`uci/`**: UCI protocol state machine for GUI integration. Options: `Hash`, `Threads`, `OwnBook`. One `Engine` lasts for the session, so the TT and the options stay between moves; `ucinewgame` clears the TT.
 - **`tui/`**: ratatui-based terminal UI, colors customizable via `tui_colors.toml`
 - **`evaluate/`**: Tapered evaluation. Terms: material and piece-square tables (separate MG/EG for all piece types). Pawn structure (passed/doubled/isolated/backward/connected). Piece activity (bishop pair, knight outposts, rook on open files/7th rank). Also king safety (pawn shield, open file penalty, knight attack units) and mobility (knights and bishops, from magic bitboards). Uses `LazyLock<Targets>` singleton for standalone eval; during search, shares `MoveGenerator::targets()` to avoid duplicate allocation.
-- **`cli/`**: clap 4 commands: `play`, `watch`, `pvp`, `best-move`, `uci`, and `dev` (`perft`, `search-bench`, `bench`, `elo`, `puzzles`). Each command returns `anyhow::Result`, and `main` exits with code 1 on an error. The old command names are hidden aliases.
+- **`cli/`**: clap 4 commands: `play`, `watch`, `pvp`, `web`, `best-move`, `uci`, and `dev` (`perft`, `search-bench`, `bench`, `elo`, `puzzles`). Each command returns `anyhow::Result`, and `main` exits with code 1 on an error. The old command names are hidden aliases.
 - **`tools/`**: the code for the `dev` commands (perft, search benchmark, Stockfish Elo, puzzle suite).
 
 ### Key patterns
@@ -79,6 +81,7 @@ Three-layer design separating generic search from chess-specific logic:
 - **Max line width**: 100 characters. `make fmt` also wraps comments at 100 columns.
 - **Edition**: 2024 (all 3 packages; `rustfmt.toml` uses the same edition)
 - **Pre-commit hook**: `.githooks/pre-commit` runs `make lint`. `make setup` installs it.
+- **Browser tests**: `tests/e2e` is a uv project with pytest and pytest-playwright, the one exception to the standard-library rule below. Give page elements `data-testid` or `data-*` hooks, and wait on `data-version`, not on fixed times.
 - **Scripts**: write scripts in Python, not shell, unless shell is required (the git hook is a shell shim because git runs it directly). Each script is a PEP 723 script with the shebang `#!/usr/bin/env -S uv run --script` and only standard library imports. The root `pyproject.toml` holds the ruff and mypy settings and the dev tools (`uv sync`). Use type hints everywhere (mypy strict), Google docstrings, `argparse` for options, `pathlib`, `subprocess.run(..., check=True)`, dataclasses for records, `logging` for progress messages on stderr, and `print` only for data output. Shared code for `tune/` goes in `tune/harness.py`. `make fmt` formats with ruff, and `make lint` runs `ruff check` and `mypy`.
 
 ## Performance Testing

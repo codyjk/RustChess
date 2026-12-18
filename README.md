@@ -28,6 +28,7 @@ Commands:
   play       Play a game against the computer
   watch      Watch the computer play against itself
   pvp        Play a game against another human on this computer
+  web        Play the computer in a web browser
   best-move  Print the best move for a position, in algebraic notation
   uci        Start UCI (Universal Chess Interface) mode for chess GUIs
   dev        Developer tools: perft, search benchmark, Elo estimate, and puzzles
@@ -62,6 +63,22 @@ Each command has its own help, for example `chess play --help`. The help shows t
 
 The old command names (`calculate-best-move`, `count-positions`, `benchmark-alpha-beta`, `determine-stockfish-elo`, `solve-puzzles`) still work, but the help does not show them.
 
+### Playing in a web browser
+
+```console
+chess web
+```
+
+This starts a local web server and opens the board in your default browser. Make moves by
+clicking or by dragging the pieces. Buttons take back a move, make the engine move now, and
+flip the board. A new game can start from any FEN position, with you as White, Black, or a random
+side.
+
+The game stays on the server, so you can reload the page or open it in more tabs. Only this
+computer can connect, unless you set `--host`. Stop the server with Ctrl-C. Run
+`chess web --help` for the options, for example `--depth`, `--movetime`, `--color`, `--port`, and
+`--no-open`.
+
 ### Starting from a custom position
 
 You can start a game from any valid chess position by specifying it in FEN (Forsyth–Edwards Notation) format. For example:
@@ -72,7 +89,7 @@ chess play --fen "rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2
 
 This starts a game from the Sicilian Defense position after 1.e4 c5 2.Nf3. The default starting position is used if no FEN is specified.
 
-The `--fen` parameter is available for the `play`, `pvp`, and `watch` commands. Each command will validate the FEN string and ensure it represents a legal chess position before starting the game.
+The `--fen` parameter is available for the `play`, `pvp`, `watch`, and `web` commands. Each command will validate the FEN string and ensure it represents a legal chess position before starting the game.
 
 ### Calculating the best move from a given position
 
@@ -264,7 +281,9 @@ RustChess/
 │   ├── tools/            # Developer tools (perft, benchmarks, Elo, puzzles)
 │   ├── uci/              # UCI protocol implementation
 │   ├── tui/              # Terminal user interface
+│   ├── web/              # Web UI: HTTP server, game session, and browser page
 │   └── diagnostics/      # Memory profiling and diagnostics
+├── tests/e2e/             # Browser tests of the web UI (Playwright)
 └── tune/                  # Elo match scripts (SPRT with fastchess) and the result ledger
 ```
 
@@ -289,6 +308,7 @@ RustChess/
   * [`tools`](./src/tools/mod.rs) - Developer tools that the `chess dev` commands run
   * [`uci`](./src/uci/mod.rs) - UCI protocol implementation for GUI integration
   * [`tui`](./src/tui/mod.rs) - Terminal user interface with ratatui
+  * [`web`](./src/web/mod.rs) - Web UI: a local HTTP server, the game on an engine thread, and the browser page
   * [`diagnostics`](./src/diagnostics/mod.rs) - Memory profiling and performance diagnostics
 
 ## Contributing
