@@ -404,6 +404,8 @@ impl Engine {
     }
 
     /// Returns the flag that stops the search. Set it from another thread to stop a search early.
+    /// The search clears the flag when it ends. If the flag is set when no search runs, the next
+    /// search stops at once.
     pub fn search_stop_flag(&self) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
         self.search_context.stop_flag()
     }
@@ -598,10 +600,12 @@ impl Engine {
     }
 
     /// Searches the current position and saves the score. If the stop flag is set during the
-    /// search, the search returns the best move of the last depth that it completed.
+    /// search, the search returns the best move of the last depth that it completed. The search
+    /// clears the stop flag when it ends, not when it starts: another thread can stop a search
+    /// that it asked for before the search starts.
     fn run_search(&mut self) -> Result<ChessMove, EngineError> {
-        self.search_context.clear_stop();
         let move_result = self.search_in_pool();
+        self.search_context.clear_stop();
         let best_move = move_result.map_err(|err| EngineError::SearchError { error: err })?;
         self.state.last_score = self.search_context.last_score();
         Ok(best_move)
@@ -654,6 +658,8 @@ pub struct SearchStats {
 // Tests
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::Ordering;
+
     use common::bitboard::*;
 
     use super::*;
@@ -773,6 +779,22 @@ mod tests {
             valid_checkmates.contains(&chess_move),
             "{chess_move} does not lead to checkmate"
         );
+    }
+
+    #[test]
+    fn test_stop_flag_set_before_the_search_stops_it() {
+        let mut engine = Engine::new();
+        engine.set_use_book(false);
+        engine.set_search_depth(60);
+        engine.search_stop_flag().store(true, Ordering::Relaxed);
+        // Without the stop, a 60-ply search would not end during the test.
+        let _ = engine.get_best_move();
+        assert!(
+            !engine.search_stop_flag().load(Ordering::Relaxed),
+            "the search clears the flag when it ends"
+        );
+        engine.set_search_depth(1);
+        assert!(engine.get_best_move().is_ok());
     }
 
     #[test]
