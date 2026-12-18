@@ -5,7 +5,8 @@
 //! - `chess_search`: the chess implementation of the search traits.
 //! - `board`, `chess_move`, `move_generator`, and `evaluate`: the chess rules and evaluation.
 //!
-//! The `game`, `tui`, `uci`, and `tools` modules use the engine. The `chess` binary runs them.
+//! The `game`, `tui`, `uci`, `web`, and `tools` modules use the engine. The `chess` binary runs
+//! them.
 
 pub mod alpha_beta_searcher;
 pub mod board;
@@ -22,3 +23,4 @@ pub mod tools;
 pub mod tui;
 pub mod tunable;
 pub mod uci;
+pub mod web;
