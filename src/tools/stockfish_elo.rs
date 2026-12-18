@@ -320,9 +320,6 @@ fn play_game_loop(
             stockfish_time: *stockfish_time,
         };
         renderer.render(engine, &game_state, stats).ok();
-
-        engine.board_mut().toggle_turn();
-        engine.record_position_hash();
     }
 }
 

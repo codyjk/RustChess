@@ -238,7 +238,7 @@ impl Engine {
             .ok_or(EngineError::InvalidMove)?
             .clone();
 
-        self.apply_chess_move_with_notation(chess_move.clone(), notation, self.state.last_score)?;
+        self.commit(chess_move.clone(), notation, self.state.last_score)?;
         Ok(chess_move)
     }
 
@@ -256,7 +256,7 @@ impl Engine {
             .ok_or(EngineError::InvalidMove)?
             .clone();
 
-        self.apply_chess_move_with_notation(chess_move.clone(), notation, self.state.last_score)?;
+        self.commit(chess_move.clone(), notation, self.state.last_score)?;
         Ok(chess_move)
     }
 
@@ -307,7 +307,7 @@ impl Engine {
             .map(|(_, n)| n.clone())
             .expect("best_move should always be in valid_moves");
 
-        self.apply_chess_move_with_notation(best_move.clone(), notation, self.state.last_score)?;
+        self.commit(best_move.clone(), notation, self.state.last_score)?;
         Ok(best_move)
     }
 
@@ -336,7 +336,7 @@ impl Engine {
             .map(|(_, n)| n.clone())
             .expect("best_move should always be in valid_moves");
 
-        self.apply_chess_move_with_notation(best_move.clone(), notation, self.state.last_score)?;
+        self.commit(best_move.clone(), notation, self.state.last_score)?;
         Ok(best_move)
     }
 
@@ -374,19 +374,13 @@ impl Engine {
         self.state.opening_deviation_move
     }
 
-    /// Record the current position hash. Call after turn toggle to capture
-    /// the complete position state (including side to move).
+    /// Returns the flag that stops the search. Set it from another thread to stop a search early.
     pub fn search_stop_flag(&self) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
         self.search_context.stop_flag()
     }
 
-    pub fn record_position_hash(&mut self) {
-        self.state
-            .position_hashes
-            .push(self.state.board.current_position_hash());
-    }
-
-    /// Apply a chess move without tracking notation or score (for internal use)
+    /// Makes a move without the opening book check, and records its UCI notation in the move
+    /// history.
     ///
     /// # Errors
     ///
@@ -396,24 +390,17 @@ impl Engine {
             .apply(&mut self.state.board)
             .map_err(|error| EngineError::BoardError { error })?;
 
-        // For moves applied without notation, we still need to add to history
-        // Use UCI notation (e.g., "e2e4") for compact display
         let notation = chess_move.to_uci();
-        self.state.move_history.push(MoveHistoryEntry {
-            chess_move,
-            notation,
-            score: None,
-        });
-
+        self.finish_move(chess_move, notation, None);
         Ok(())
     }
 
-    /// Applies a move, and records its notation and score in the move history.
+    /// Makes a move, and records its notation and score in the move history.
     ///
     /// # Errors
     ///
     /// Returns `EngineError::BoardError` if the move cannot be applied to the board.
-    pub fn apply_chess_move_with_notation(
+    fn commit(
         &mut self,
         chess_move: ChessMove,
         notation: String,
@@ -440,13 +427,22 @@ impl Engine {
             .apply(&mut self.state.board)
             .map_err(|error| EngineError::BoardError { error })?;
 
+        self.finish_move(chess_move, notation, score);
+        Ok(())
+    }
+
+    /// Finishes a move that is on the board: records it in the move history, gives the turn to
+    /// the other side, and records the new position hash for repetition detection.
+    fn finish_move(&mut self, chess_move: ChessMove, notation: String, score: Option<i16>) {
         self.state.move_history.push(MoveHistoryEntry {
             chess_move,
             notation,
             score,
         });
-
-        Ok(())
+        self.state.board.toggle_turn();
+        self.state
+            .position_hashes
+            .push(self.state.board.current_position_hash());
     }
 
     /// Makes the move that the player entered: coordinates, algebraic notation, or a request for
@@ -930,8 +926,6 @@ mod tests {
         ];
         for (from, to) in &moves {
             engine.make_move_by_squares(*from, *to).unwrap();
-            engine.board_mut().toggle_turn();
-            engine.record_position_hash();
         }
 
         let game_over = engine.check_game_over();
@@ -953,8 +947,11 @@ mod tests {
 
         // Make a move
         engine.make_move_by_squares(E2, E4).unwrap();
-        engine.board_mut().toggle_turn();
-        engine.record_position_hash();
+        assert_eq!(
+            engine.board().turn(),
+            Color::Black,
+            "the move gives the turn to Black"
+        );
         assert_eq!(
             engine.position_hashes().len(),
             2,
@@ -988,8 +985,6 @@ mod tests {
             let from = Square::from_algebraic(&mv[0..2]).unwrap();
             let to = Square::from_algebraic(&mv[2..4]).unwrap();
             engine.make_move_by_squares(from, to).unwrap();
-            engine.board_mut().toggle_turn();
-            engine.record_position_hash();
         }
 
         // Qb5 checks Ke8 diagonally. Nc6 blocks the check.
@@ -1014,8 +1009,6 @@ mod tests {
             let from = Square::from_algebraic(&mv[0..2]).unwrap();
             let to = Square::from_algebraic(&mv[2..4]).unwrap();
             engine.make_move_by_squares(from, to).unwrap();
-            engine.board_mut().toggle_turn();
-            engine.record_position_hash();
         }
 
         // Qc3 checks Ke1 diagonally via c3-d2-e1. Bd2 (c1d2) blocks.
@@ -1048,8 +1041,6 @@ mod tests {
             let from = Square::from_algebraic(&mv[0..2]).unwrap();
             let to = Square::from_algebraic(&mv[2..4]).unwrap();
             engine.make_move_by_squares(from, to).unwrap();
-            engine.board_mut().toggle_turn();
-            engine.record_position_hash();
         }
 
         // Qg6 checks Kh7 (adjacent diagonal). f6f5 should be illegal.

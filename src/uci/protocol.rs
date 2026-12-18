@@ -349,10 +349,6 @@ impl UciProtocol {
             .make_move_by_squares_with_promotion(from_square, to_square, promotion)
             .map_err(|e| format!("Invalid move: {e:?}"))?;
 
-        // Toggle turn after successful move
-        self.engine.board_mut().toggle_turn();
-        self.engine.record_position_hash();
-
         Ok(())
     }
 
