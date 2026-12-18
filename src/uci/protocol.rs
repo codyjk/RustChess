@@ -140,7 +140,7 @@ impl UciProtocol {
             UciCommand::IsReady => Some(UciResponseFormatter::format_ready_response()),
 
             UciCommand::UciNewGame => {
-                self.engine.new_game();
+                self.engine.new_game(Board::default());
                 None
             }
 

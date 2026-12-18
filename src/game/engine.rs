@@ -128,11 +128,10 @@ impl Engine {
         self.state = GameState::new(board);
     }
 
-    /// Prepares for a new game. Clears the transposition table, the killer moves, the move
-    /// ordering history, and the search statistics, and sets the starting position. The settings
-    /// stay.
-    pub fn new_game(&mut self) {
-        self.state = GameState::default();
+    /// Prepares for a new game from `starting_position`. Clears the transposition table, the killer
+    /// moves, the move ordering history, and the search statistics. The settings stay.
+    pub fn new_game(&mut self, starting_position: Board) {
+        self.state = GameState::new(starting_position);
         self.search_context.reset_stats();
         clear_move_history();
     }
@@ -1075,6 +1074,22 @@ mod tests {
         engine.undo(1);
         assert_eq!(engine.get_book_line_name(), opening);
         assert_eq!(engine.opening_deviation_move(), None);
+    }
+
+    #[test]
+    fn test_new_game_starts_from_the_given_position() {
+        let mut engine = engine_after_record_test_moves();
+        let start: Board = RECORD_TEST_FEN.parse().unwrap();
+        engine.new_game(start);
+        assert_eq!(engine.board().to_fen(), RECORD_TEST_FEN);
+        assert_eq!(
+            engine.record(),
+            GameRecord {
+                start_fen: RECORD_TEST_FEN.to_string(),
+                moves: Vec::new()
+            }
+        );
+        assert_eq!(engine.position_hashes().len(), 1);
     }
 
     #[test]
