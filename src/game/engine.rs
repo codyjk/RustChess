@@ -14,7 +14,6 @@ use crate::book::{Book, BookMove};
 use crate::chess_move::algebraic_notation::enumerate_candidate_moves_with_algebraic_notation;
 use crate::chess_move::chess_move::ChessMove;
 use crate::chess_search::{clear_move_history, search_best_move_with_contempt};
-use crate::input_handler::MoveInput;
 use crate::move_generator::{self, GameEnding, MoveGenerator};
 use crate::{evaluate, tunable};
 
@@ -383,29 +382,6 @@ impl Engine {
         self.state
             .position_hashes
             .push(self.state.board.current_position_hash());
-    }
-
-    /// Makes the move that the player entered: coordinates, algebraic notation, or a request for
-    /// the engine move.
-    ///
-    /// # Errors
-    ///
-    /// Returns `EngineError::InvalidMove` if a square name is not valid or no legal move matches.
-    /// For an engine move, returns the errors of `make_best_move`.
-    ///
-    /// # Panics
-    ///
-    /// For an engine move, panics in the same cases as `make_best_move`.
-    pub fn make_move_from_input(&mut self, input: MoveInput) -> Result<ChessMove, EngineError> {
-        match input {
-            MoveInput::Coordinate { from, to } => {
-                let from_square = Square::from_algebraic(&from).ok_or(EngineError::InvalidMove)?;
-                let to_square = Square::from_algebraic(&to).ok_or(EngineError::InvalidMove)?;
-                self.make_move_by_squares(from_square, to_square)
-            }
-            MoveInput::Algebraic { notation } => self.make_move_algebraic(notation),
-            MoveInput::UseEngine => self.make_best_move(),
-        }
     }
 
     // Private helper methods

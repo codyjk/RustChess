@@ -38,6 +38,7 @@
 //! - **`GameEnded`**: Always reads from stdin to allow mode switching in all scenarios (including
 //!   watch mode)
 
+use common::bitboard::Square;
 use crossterm::event::{self, Event, KeyCode, KeyModifiers};
 
 use crate::alpha_beta_searcher::SearchError;
@@ -180,17 +181,20 @@ impl<I: InputSource, R: GameRenderer> GameLoop<I, R> {
 
     /// Executes a move input and returns an action if needed
     fn execute_move_input(&mut self, input: MoveInput) -> Option<GameAction> {
-        let result = if matches!(input, MoveInput::UseEngine) {
-            // Ctrl-C stops the engine search and ends the session.
-            let stop = self.engine.search_stop_flag();
-            let (result, interrupted) =
-                stop_on_ctrl_c(&stop, || self.engine.make_move_from_input(input));
-            if interrupted {
-                return Some(GameAction::Exit);
+        let result = match input {
+            MoveInput::UseEngine => {
+                // Ctrl-C stops the engine search and ends the session.
+                let stop = self.engine.search_stop_flag();
+                let (result, interrupted) = stop_on_ctrl_c(&stop, || self.engine.make_best_move());
+                if interrupted {
+                    return Some(GameAction::Exit);
+                }
+                result
             }
-            result
-        } else {
-            self.engine.make_move_from_input(input)
+            MoveInput::Coordinate { from, to } => {
+                make_coordinate_move(&mut self.engine, &from, &to)
+            }
+            MoveInput::Algebraic { notation } => self.engine.make_move_algebraic(notation),
         };
         match result {
             Ok(_) => {
@@ -243,5 +247,43 @@ struct ViewModel {
 impl ViewModel {
     fn last_move_ref(&self) -> Option<(&ChessMove, &str)> {
         self.last_move.as_ref().map(|(m, n)| (m, n.as_str()))
+    }
+}
+
+/// Makes the move between two squares that the player typed, for example `e2` and `e4`.
+fn make_coordinate_move(
+    engine: &mut Engine,
+    from: &str,
+    to: &str,
+) -> Result<ChessMove, EngineError> {
+    let from = Square::from_algebraic(from).ok_or(EngineError::InvalidMove)?;
+    let to = Square::from_algebraic(to).ok_or(EngineError::InvalidMove)?;
+    engine.make_move_by_squares(from, to)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_make_coordinate_move() {
+        let mut engine = Engine::new();
+        assert!(make_coordinate_move(&mut engine, "e2", "e4").is_ok());
+        assert_eq!(engine.board().turn(), Color::Black);
+    }
+
+    #[test]
+    fn test_make_coordinate_move_rejects_bad_input() {
+        let mut engine = Engine::new();
+        for (from, to) in [("e9", "e4"), ("e2", "z4"), ("e2", "e5")] {
+            assert!(
+                matches!(
+                    make_coordinate_move(&mut engine, from, to),
+                    Err(EngineError::InvalidMove)
+                ),
+                "{from}{to} should be rejected"
+            );
+        }
+        assert!(engine.move_history().is_empty());
     }
 }
