@@ -59,3 +59,25 @@ jobs:
       - name: Perft
         # Build for a generic CPU. The cache can restore artifacts from a runner with a different CPU.
         run: make perft NATIVE_FLAGS=
+
+  e2e:
+    # Browser tests of the web UI (`chess web`): Playwright with headless Chromium.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchains
+        run: make toolchains
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        with:
+          tool: uv@0.12.24
+          fallback: none
+      - name: Python tools
+        working-directory: tests/e2e
+        run: uv sync --locked
+      - name: Chromium and its system libraries
+        working-directory: tests/e2e
+        run: uv run playwright install --with-deps chromium
+      - name: Browser tests
+        run: make e2e
