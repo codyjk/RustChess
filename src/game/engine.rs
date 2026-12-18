@@ -289,6 +289,33 @@ impl Engine {
         Ok(())
     }
 
+    /// Takes back the last `plies` moves, or all moves if the game has fewer. Returns the number
+    /// of moves that it took back. The moves that stay keep their scores. The transposition table
+    /// and the settings stay.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the engine cannot replay the moves that stay. That is a bug, because the engine
+    /// made these moves.
+    pub fn undo(&mut self, plies: usize) -> usize {
+        let mut record = self.record();
+        let keep = record.moves.len().saturating_sub(plies);
+        let taken = record.moves.len() - keep;
+        record.moves.truncate(keep);
+        let scores: Vec<Option<i16>> = self.state.move_history[..keep]
+            .iter()
+            .map(|entry| entry.score)
+            .collect();
+
+        self.load_record(&record)
+            .expect("the engine should replay the moves that it made");
+        for (entry, score) in self.state.move_history.iter_mut().zip(&scores) {
+            entry.score = *score;
+        }
+        self.state.last_score = scores.last().copied().flatten();
+        taken
+    }
+
     /// Returns the best move for the side to move, but does not make it. The engine uses a book
     /// move if one exists. If not, it searches.
     ///
@@ -988,6 +1015,66 @@ mod tests {
             Err(EngineError::InvalidMove)
         ));
         assert!(engine.make_move_uci("b7b8r").is_ok());
+    }
+
+    #[test]
+    fn test_undo_takes_back_the_last_moves() {
+        let mut engine = engine_after_record_test_moves();
+        let mut expected = Engine::with_config(EngineConfig {
+            search_depth: 1,
+            starting_position: RECORD_TEST_FEN.parse().unwrap(),
+        });
+        for uci in &RECORD_TEST_MOVES[..3] {
+            expected.make_move_uci(uci).unwrap();
+        }
+
+        assert_eq!(engine.undo(2), 2);
+        assert_eq!(engine.board().to_fen(), expected.board().to_fen());
+        assert_eq!(engine.board().turn(), Color::Black);
+        assert_eq!(engine.position_hashes(), expected.position_hashes());
+        assert_eq!(engine.record().moves, RECORD_TEST_MOVES[..3]);
+    }
+
+    #[test]
+    fn test_undo_stops_at_the_start_position() {
+        let mut engine = engine_after_record_test_moves();
+        assert_eq!(engine.undo(10), 5);
+        assert_eq!(engine.board().to_fen(), RECORD_TEST_FEN);
+        assert_eq!(engine.position_hashes().len(), 1);
+        assert_eq!(engine.undo(1), 0);
+    }
+
+    #[test]
+    fn test_undo_keeps_the_scores_of_the_other_moves() {
+        let mut engine = Engine::new();
+        engine.set_use_book(false);
+        engine.set_search_depth(2);
+        engine.make_best_move().unwrap();
+        let score = engine.move_history()[0].score;
+        assert!(score.is_some(), "a searched move has a score");
+        engine.make_best_move().unwrap();
+
+        engine.undo(1);
+        assert_eq!(engine.move_history()[0].score, score);
+        assert_eq!(engine.get_search_stats().last_score, score);
+    }
+
+    #[test]
+    fn test_undo_restores_the_opening_name() {
+        let mut engine = Engine::new();
+        for uci in ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5"] {
+            engine.make_move_uci(uci).unwrap();
+        }
+        let opening = engine.get_book_line_name();
+        assert_eq!(opening.as_deref(), Some("Ruy Lopez"));
+
+        // h7h6 is not in the book, so the game leaves the book here.
+        engine.make_move_uci("h7h6").unwrap();
+        assert!(engine.opening_deviation_move().is_some());
+
+        engine.undo(1);
+        assert_eq!(engine.get_book_line_name(), opening);
+        assert_eq!(engine.opening_deviation_move(), None);
     }
 
     #[test]
