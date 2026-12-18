@@ -24,7 +24,10 @@ use crate::board::color::Color;
 use crate::chess_move::chess_move::ChessMove;
 use crate::game::engine::{Engine, EngineConfig, EngineError};
 use crate::game::snapshot::GameSnapshot;
-use crate::web::protocol::{GameState, MoveRequest, NewGameRequest, SideChoice, UndoRequest};
+use crate::web::protocol::{
+    DebugInfo, EngineSettings, GameState, MoveRequest, MoveSource, NewGameRequest, SearchReport,
+    SideChoice, UndoRequest,
+};
 
 /// The settings of the web game.
 #[derive(Clone)]
@@ -101,10 +104,19 @@ impl WebSession {
             starting_position: config.start,
         });
         engine.set_use_book(config.use_book);
+        let settings = EngineSettings {
+            depth: config.movetime.is_none().then_some(config.depth),
+            movetime_ms: config
+                .movetime
+                .map(|movetime| u64::try_from(movetime.as_millis()).unwrap_or(u64::MAX)),
+            book: config.use_book,
+            threads: engine.search_threads(),
+        };
         let snapshot = GameSnapshot::of(&mut engine);
         // The worker starts to search at once if the engine has the first move.
         let thinking = snapshot.turn != player && snapshot.ending.is_none();
-        let state = GameState::new(&snapshot, 0, player, thinking);
+        let debug = debug_info(&mut engine, &settings, None);
+        let state = GameState::new(&snapshot, 0, player, thinking, debug);
         let shared = Arc::new(Shared {
             published: Mutex::new(Published {
                 state,
@@ -120,6 +132,8 @@ impl WebSession {
             player,
             player_choice: config.player,
             movetime: config.movetime,
+            settings,
+            last_search: None,
             shared: Arc::clone(&shared),
             commands: receiver,
         };
@@ -235,8 +249,26 @@ struct Worker {
     /// The side choice of the last new game. A new game without a choice uses it again.
     player_choice: SideChoice,
     movetime: Option<Duration>,
+    settings: EngineSettings,
+    /// The report of the last engine move in this game.
+    last_search: Option<SearchReport>,
     shared: Arc<Shared>,
     commands: Receiver<Command>,
+}
+
+/// Collects the debug data of the position in `engine`.
+fn debug_info(
+    engine: &mut Engine,
+    settings: &EngineSettings,
+    last_search: Option<SearchReport>,
+) -> DebugInfo {
+    let turn = engine.board().turn();
+    DebugInfo {
+        static_eval: engine.get_score(turn),
+        position_hash: format!("{:016x}", engine.board().current_position_hash()),
+        settings: settings.clone(),
+        last_search,
+    }
 }
 
 impl Worker {
@@ -286,13 +318,15 @@ impl Worker {
             }
         }
 
+        let nodes_before = self.engine.get_search_stats().positions_searched;
         let mut result = self.search();
         if self.shared.lock().cancel_version == Some(version) {
             // A command waits on the channel. Do not publish: the command must see the version
             // that its sender saw.
             return false;
         }
-        if result.is_err() && self.shared.lock().stop_version == Some(version) {
+        let stopped = self.shared.lock().stop_version == Some(version);
+        if result.is_err() && stopped {
             // Stop came before the search completed one depth, so the search has no move. A 1-ply
             // search is fast.
             let depth = self.engine.search_depth();
@@ -305,6 +339,7 @@ impl Worker {
                 self.engine
                     .make_move_uci(&best_move.to_uci())
                     .expect("the engine should find only legal moves");
+                self.last_search = Some(self.search_report(nodes_before, stopped));
                 self.publish(false);
                 true
             }
@@ -313,6 +348,47 @@ impl Worker {
                 self.publish(false);
                 false
             }
+        }
+    }
+
+    /// Makes the report of the engine move that the engine just made. `nodes_before` is the node
+    /// count before the search: if the count did not change, the move came from the book.
+    fn search_report(&self, nodes_before: usize, stopped: bool) -> SearchReport {
+        let history = self.engine.move_history();
+        let ply = history.len();
+        let san = history
+            .last()
+            .map(|entry| entry.notation.clone())
+            .unwrap_or_default();
+        let stats = self.engine.get_search_stats();
+        let nodes = stats.positions_searched.saturating_sub(nodes_before) as u64;
+        if nodes == 0 {
+            return SearchReport {
+                ply,
+                san,
+                source: MoveSource::Book,
+                stopped,
+                completed_depth: None,
+                score: None,
+                nodes: 0,
+                time_ms: 0,
+                nodes_per_second: 0,
+                tt_fill_permille: 0,
+            };
+        }
+        let time = stats.last_search_duration.unwrap_or_default();
+        let (filled, capacity) = self.engine.tt_usage();
+        SearchReport {
+            ply,
+            san,
+            source: MoveSource::Search,
+            stopped,
+            completed_depth: stats.completed_depth,
+            score: stats.last_score,
+            nodes,
+            time_ms: u64::try_from(time.as_millis()).unwrap_or(u64::MAX),
+            nodes_per_second: (nodes as f64 / time.as_secs_f64().max(1e-6)) as u64,
+            tt_fill_permille: u16::try_from(filled * 1000 / capacity.max(1)).unwrap_or(1000),
         }
     }
 
@@ -373,6 +449,7 @@ impl Worker {
         }
         self.player = self.player_choice.resolve();
         self.engine.new_game(start);
+        self.last_search = None;
         let thinking = self.is_engine_turn();
         Ok(self.publish(thinking))
     }
@@ -392,8 +469,15 @@ impl Worker {
     /// the published state.
     fn publish(&mut self, thinking: bool) -> GameState {
         let snapshot = GameSnapshot::of(&mut self.engine);
+        let debug = debug_info(&mut self.engine, &self.settings, self.last_search.clone());
         let mut published = self.shared.lock();
-        let next = GameState::new(&snapshot, published.state.version, self.player, thinking);
+        let next = GameState::new(
+            &snapshot,
+            published.state.version,
+            self.player,
+            thinking,
+            debug,
+        );
         if next != published.state {
             published.state = GameState {
                 version: published.state.version + 1,
@@ -567,6 +651,58 @@ mod tests {
         let state = idle(&session);
         assert_eq!(state.history.len(), 2);
         assert_eq!(state.turn, Side::White);
+        assert!(state.debug.last_search.unwrap().stopped);
+    }
+
+    #[test]
+    fn test_debug_reports_the_engine_search() {
+        let session = start(STARTING_POSITION_FEN, SideChoice::White, 2);
+        play(&session, "e2e4").unwrap();
+        let state = idle(&session);
+
+        let debug = &state.debug;
+        assert_eq!(debug.settings.depth, Some(2));
+        assert_eq!(debug.settings.movetime_ms, None);
+        assert!(!debug.settings.book);
+        assert!(debug.settings.threads >= 1);
+        assert_eq!(debug.position_hash.len(), 16);
+        assert!(debug.position_hash.chars().all(|c| c.is_ascii_hexdigit()));
+
+        let report = debug.last_search.as_ref().unwrap();
+        assert_eq!(report.ply, 2);
+        assert_eq!(report.san, state.history[1].played.san);
+        assert_eq!(report.source, MoveSource::Search);
+        assert!(!report.stopped);
+        assert_eq!(report.completed_depth, Some(2));
+        assert_eq!(report.score, state.history[1].score);
+        assert!(report.nodes > 0);
+        assert!(report.tt_fill_permille <= 1000);
+    }
+
+    #[test]
+    fn test_debug_reports_a_book_move() {
+        let session = WebSession::start(WebConfig {
+            depth: 2,
+            movetime: None,
+            player: SideChoice::White,
+            start: STARTING_POSITION_FEN.parse().unwrap(),
+            use_book: true,
+        })
+        .unwrap();
+        play(&session, "e2e4").unwrap();
+        let report = idle(&session).debug.last_search.unwrap();
+        assert_eq!(report.source, MoveSource::Book);
+        assert_eq!(report.nodes, 0);
+        assert_eq!(report.completed_depth, None);
+    }
+
+    #[test]
+    fn test_new_game_clears_the_search_report() {
+        let session = start(STARTING_POSITION_FEN, SideChoice::White, 1);
+        play(&session, "e2e4").unwrap();
+        assert!(idle(&session).debug.last_search.is_some());
+        let state = session.new_game(NewGameRequest::default()).unwrap();
+        assert_eq!(state.debug.last_search, None);
     }
 
     #[test]

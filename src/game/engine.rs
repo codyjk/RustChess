@@ -373,6 +373,26 @@ impl Engine {
         evaluate::score(&mut self.state.board, &self.move_generator, current_turn, 0)
     }
 
+    /// Returns the number of filled transposition table buckets and the number of buckets. It
+    /// reads the whole table, so call it between searches, not in a loop.
+    pub fn tt_usage(&self) -> (usize, usize) {
+        (
+            self.search_context.tt_size(),
+            self.search_context.tt_capacity(),
+        )
+    }
+
+    /// Returns the number of threads that the root search uses.
+    pub fn search_threads(&self) -> usize {
+        if !self.search_context.is_parallel() {
+            return 1;
+        }
+        self.thread_pool.as_ref().map_or_else(
+            rayon::current_num_threads,
+            rayon::ThreadPool::current_num_threads,
+        )
+    }
+
     pub fn get_search_stats(&self) -> SearchStats {
         SearchStats {
             positions_searched: self.search_context.searched_position_count(),

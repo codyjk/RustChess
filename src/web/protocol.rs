@@ -98,6 +98,64 @@ pub struct GameState {
     pub history: Vec<HistoryMove>,
     /// The name of the opening, if the opening book knows the line.
     pub opening: Option<String>,
+    /// Engine data for the debug panel of the page.
+    pub debug: DebugInfo,
+}
+
+/// Engine data for the debug panel of the page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DebugInfo {
+    /// The static evaluation of the position, in centipawns from White's point of view.
+    pub static_eval: i16,
+    /// The Zobrist hash of the position, as 16 hexadecimal digits.
+    pub position_hash: String,
+    pub settings: EngineSettings,
+    /// The last search of the engine in this game, if there was one. It stays after a take back.
+    pub last_search: Option<SearchReport>,
+}
+
+/// The search settings of the engine.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EngineSettings {
+    /// The search depth, in plies, or `None` if the search time is set.
+    pub depth: Option<u8>,
+    /// The search time for each move, in milliseconds.
+    pub movetime_ms: Option<u64>,
+    /// True if the engine uses its opening book.
+    pub book: bool,
+    /// The number of threads of the root search.
+    pub threads: usize,
+}
+
+/// Where an engine move came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MoveSource {
+    Book,
+    Search,
+}
+
+/// The result of one engine move.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SearchReport {
+    /// The number of the move in the history, from 1.
+    pub ply: usize,
+    /// The move, in standard algebraic notation.
+    pub san: String,
+    pub source: MoveSource,
+    /// True if the player stopped the search with Move now.
+    pub stopped: bool,
+    /// The deepest iteration that the search completed. `None` for a book move.
+    pub completed_depth: Option<u8>,
+    /// The score of the search, in centipawns from White's point of view.
+    pub score: Option<i16>,
+    /// The positions that the search visited.
+    pub nodes: u64,
+    /// The search time, in milliseconds.
+    pub time_ms: u64,
+    pub nodes_per_second: u64,
+    /// The filled part of the transposition table after the search, in parts per thousand.
+    pub tt_fill_permille: u16,
 }
 
 /// Whether the game continues, and how it ended.
@@ -178,8 +236,14 @@ impl Move {
 }
 
 impl GameState {
-    /// Makes the JSON state from a snapshot of the game.
-    pub fn new(snapshot: &GameSnapshot, version: u64, player: Color, thinking: bool) -> Self {
+    /// Makes the JSON state from a snapshot of the game and the debug data.
+    pub fn new(
+        snapshot: &GameSnapshot,
+        version: u64,
+        player: Color,
+        thinking: bool,
+        debug: DebugInfo,
+    ) -> Self {
         let status = match snapshot.ending {
             None => Status::Playing,
             Some(GameEnding::Checkmate) => Status::Checkmate,
@@ -211,6 +275,7 @@ impl GameState {
                 })
                 .collect(),
             opening: snapshot.opening.clone(),
+            debug,
         }
     }
 }
@@ -222,11 +287,31 @@ mod tests {
     use super::*;
     use crate::game::engine::Engine;
 
+    fn debug() -> DebugInfo {
+        DebugInfo {
+            static_eval: 0,
+            position_hash: "0".repeat(16),
+            settings: EngineSettings {
+                depth: Some(1),
+                movetime_ms: None,
+                book: false,
+                threads: 1,
+            },
+            last_search: None,
+        }
+    }
+
     #[test]
     fn test_state_json() {
         let mut engine = Engine::new();
         engine.make_move_uci("e2e4").unwrap();
-        let state = GameState::new(&GameSnapshot::of(&mut engine), 3, Color::Black, false);
+        let state = GameState::new(
+            &GameSnapshot::of(&mut engine),
+            3,
+            Color::Black,
+            false,
+            debug(),
+        );
         let value = serde_json::to_value(&state).unwrap();
 
         assert_eq!(value["version"], 3);
@@ -240,6 +325,8 @@ mod tests {
                    "score": null})
         );
         assert_eq!(value["legal_moves"].as_array().unwrap().len(), 20);
+        assert_eq!(value["debug"]["settings"]["depth"], 1);
+        assert_eq!(value["debug"]["last_search"], serde_json::Value::Null);
     }
 
     #[test]
@@ -248,7 +335,13 @@ mod tests {
         for uci in ["f2f3", "e7e5", "g2g4", "d8h4"] {
             engine.make_move_uci(uci).unwrap();
         }
-        let state = GameState::new(&GameSnapshot::of(&mut engine), 0, Color::White, false);
+        let state = GameState::new(
+            &GameSnapshot::of(&mut engine),
+            0,
+            Color::White,
+            false,
+            debug(),
+        );
         assert_eq!(state.status, Status::Checkmate);
         assert_eq!(state.winner, Some(Side::Black));
     }
@@ -259,7 +352,13 @@ mod tests {
             search_depth: 1,
             starting_position: "8/4P3/8/8/8/k7/8/K7 w - - 0 1".parse().unwrap(),
         });
-        let state = GameState::new(&GameSnapshot::of(&mut engine), 0, Color::White, false);
+        let state = GameState::new(
+            &GameSnapshot::of(&mut engine),
+            0,
+            Color::White,
+            false,
+            debug(),
+        );
         let knight = state.legal_moves.iter().find(|m| m.uci == "e7e8n").unwrap();
         assert_eq!(knight.promotion.as_deref(), Some("n"));
         assert_eq!(knight.san, "e8=N");

@@ -239,6 +239,11 @@ impl<M: Clone + Send + Sync> TranspositionTable<M> {
         self.hits.load(Ordering::Relaxed)
     }
 
+    /// Returns the number of buckets in the table.
+    pub fn capacity(&self) -> usize {
+        self.capacity
+    }
+
     pub fn size(&self) -> usize {
         // Count non-empty entries
         let mut count = 0;

@@ -458,6 +458,11 @@ impl<M: Clone + Send + Sync + 'static> SearchContext<M> {
         self.transposition_table.size()
     }
 
+    /// Returns the number of buckets in the transposition table.
+    pub fn tt_capacity(&self) -> usize {
+        self.transposition_table.capacity()
+    }
+
     pub fn tt_probes(&self) -> usize {
         self.stats.tt_probes()
     }
