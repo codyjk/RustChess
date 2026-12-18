@@ -7,7 +7,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
-use common::bitboard::*;
 use crossterm::{cursor, execute, terminal};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
@@ -17,7 +16,6 @@ use ratatui::widgets::{Block, Borders, Paragraph};
 use super::stockfish_interface::Stockfish;
 use crate::board::Board;
 use crate::board::color::Color;
-use crate::board::piece::Piece;
 use crate::game::engine::{Engine, EngineConfig};
 use crate::move_generator::GameEnding;
 use crate::tui::Theme;
@@ -272,23 +270,7 @@ fn play_game_loop(
             };
             *stockfish_time += Duration::from_millis(sf_time);
 
-            let from = match Square::from_algebraic(&sf_move[0..2]) {
-                Some(sq) => sq,
-                None => return GameResult::Draw,
-            };
-            let to = match Square::from_algebraic(&sf_move[2..4]) {
-                Some(sq) => sq,
-                None => return GameResult::Draw,
-            };
-            let promotion = sf_move.chars().nth(4).map(|c| match c {
-                'r' => Piece::Rook,
-                'b' => Piece::Bishop,
-                'n' => Piece::Knight,
-                // 'q' and any unknown character promote to a queen.
-                _ => Piece::Queen,
-            });
-
-            match engine.make_move_by_squares_with_promotion(from, to, promotion) {
+            match engine.make_move_uci(&sf_move) {
                 Ok(chess_move) => moves.push(chess_move.to_uci()),
                 Err(e) => {
                     let valid_moves = engine.get_valid_moves();

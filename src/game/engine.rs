@@ -9,11 +9,13 @@ use crate::alpha_beta_searcher::{SearchContext, SearchError};
 use crate::board::Board;
 use crate::board::color::Color;
 use crate::board::error::BoardError;
+use crate::board::fen::FenParseError;
 use crate::board::piece::Piece;
 use crate::book::{Book, BookMove};
 use crate::chess_move::algebraic_notation::enumerate_candidate_moves_with_algebraic_notation;
 use crate::chess_move::chess_move::ChessMove;
 use crate::chess_search::{clear_move_history, search_best_move_with_contempt};
+use crate::game::record::{GameRecord, parse_uci_move};
 use crate::move_generator::{self, GameEnding, MoveGenerator};
 use crate::{evaluate, tunable};
 
@@ -45,6 +47,8 @@ pub struct MoveHistoryEntry {
 #[derive(Clone)]
 pub struct GameState {
     board: Board,
+    /// The start position of the game, in FEN notation.
+    start_fen: String,
     move_history: Vec<MoveHistoryEntry>,
     position_hashes: Vec<u64>,
     last_score: Option<i16>,
@@ -62,6 +66,7 @@ impl GameState {
     fn new(starting_position: Board) -> Self {
         let initial_hash = starting_position.current_position_hash();
         Self {
+            start_fen: starting_position.to_fen(),
             board: starting_position,
             move_history: Vec::new(),
             position_hashes: vec![initial_hash],
@@ -80,6 +85,8 @@ pub enum EngineError {
     BoardError { error: BoardError },
     #[error("Search error: {error:?}")]
     SearchError { error: SearchError },
+    #[error("Invalid FEN: {error}")]
+    InvalidFen { error: FenParseError },
 }
 
 /// The main chess engine that manages game state and provides move generation/analysis
@@ -228,6 +235,58 @@ impl Engine {
     /// `EngineError::BoardError` if the move cannot be applied.
     pub fn make_move_algebraic(&mut self, algebraic: String) -> Result<ChessMove, EngineError> {
         self.make_legal_move(|_, notation| notation == algebraic)
+    }
+
+    /// Makes the legal move with the given UCI notation, for example `e2e4` or `e7e8q`.
+    ///
+    /// # Errors
+    ///
+    /// Returns `EngineError::InvalidMove` if the text is not a UCI move or no legal move matches,
+    /// and `EngineError::BoardError` if the move cannot be applied.
+    pub fn make_move_uci(&mut self, uci: &str) -> Result<ChessMove, EngineError> {
+        let parsed = parse_uci_move(uci).ok_or(EngineError::InvalidMove)?;
+        // A UCI move without a promotion piece does not match a promotion.
+        let promotion = parsed.promotion;
+        self.make_legal_move(|m, _| {
+            moves_between(m, parsed.from, parsed.to, promotion)
+                && (promotion.is_some() || promotion_piece(m).is_none())
+        })
+    }
+
+    /// Returns the game so far: the start position and the moves in UCI notation.
+    pub fn record(&self) -> GameRecord {
+        GameRecord {
+            start_fen: self.state.start_fen.clone(),
+            moves: self
+                .state
+                .move_history
+                .iter()
+                .map(|entry| entry.chess_move.to_uci())
+                .collect(),
+        }
+    }
+
+    /// Replaces the game with `record`: sets its start position and makes its moves. The
+    /// transposition table and the settings stay. The move history has no scores, because the
+    /// engine does not search during the replay.
+    ///
+    /// # Errors
+    ///
+    /// Returns `EngineError::InvalidFen` if the start position is not valid FEN, and the errors of
+    /// `make_move_uci` if a move is not legal. On an error, the game does not change.
+    pub fn load_record(&mut self, record: &GameRecord) -> Result<(), EngineError> {
+        let board: Board = record
+            .start_fen
+            .parse()
+            .map_err(|error| EngineError::InvalidFen { error })?;
+        let saved = std::mem::replace(&mut self.state, GameState::new(board));
+        for uci in &record.moves {
+            if let Err(error) = self.make_move_uci(uci) {
+                self.state = saved;
+                return Err(error);
+            }
+        }
+        Ok(())
     }
 
     /// Returns the best move for the side to move, but does not make it. The engine uses a book
@@ -844,6 +903,91 @@ mod tests {
             notation.contains(&format!("={piece}")),
             "{notation} should name the piece {piece}"
         );
+    }
+
+    /// Both sides can castle, White can capture en passant on d6, and the b7 pawn can promote.
+    const RECORD_TEST_FEN: &str = "r3k2r/1P6/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1";
+    /// En passant, castling on both sides, and an under-promotion with a capture.
+    const RECORD_TEST_MOVES: [&str; 5] = ["e5d6", "e8g8", "e1c1", "g8g7", "b7a8n"];
+
+    fn engine_after_record_test_moves() -> Engine {
+        let mut engine = Engine::with_config(EngineConfig {
+            search_depth: 1,
+            starting_position: RECORD_TEST_FEN.parse().unwrap(),
+        });
+        for uci in RECORD_TEST_MOVES {
+            engine.make_move_uci(uci).unwrap();
+        }
+        engine
+    }
+
+    #[test]
+    fn test_record_has_the_start_position_and_the_moves() {
+        let record = engine_after_record_test_moves().record();
+        assert_eq!(record.start_fen, RECORD_TEST_FEN);
+        assert_eq!(record.moves, RECORD_TEST_MOVES);
+    }
+
+    #[test]
+    fn test_load_record_rebuilds_the_game() {
+        let played = engine_after_record_test_moves();
+        let mut replayed = Engine::new();
+        replayed.load_record(&played.record()).unwrap();
+
+        assert_eq!(replayed.board().to_fen(), played.board().to_fen());
+        assert_eq!(replayed.board().turn(), played.board().turn());
+        assert_eq!(replayed.position_hashes(), played.position_hashes());
+        let notations = |engine: &Engine| -> Vec<String> {
+            engine
+                .move_history()
+                .iter()
+                .map(|entry| entry.notation.clone())
+                .collect()
+        };
+        assert_eq!(notations(&replayed), notations(&played));
+        assert_eq!(notations(&played)[4], "bxa8=N");
+    }
+
+    #[test]
+    fn test_load_record_keeps_the_game_on_an_illegal_move() {
+        let mut engine = engine_after_record_test_moves();
+        let before = engine.board().to_fen();
+        let record = GameRecord {
+            start_fen: RECORD_TEST_FEN.to_string(),
+            moves: vec!["e5d6".to_string(), "e8e1".to_string()],
+        };
+        assert!(matches!(
+            engine.load_record(&record),
+            Err(EngineError::InvalidMove)
+        ));
+        assert_eq!(engine.board().to_fen(), before);
+        assert_eq!(engine.record().moves, RECORD_TEST_MOVES);
+    }
+
+    #[test]
+    fn test_load_record_rejects_bad_fen() {
+        let mut engine = Engine::new();
+        let record = GameRecord {
+            start_fen: "not a fen".to_string(),
+            moves: Vec::new(),
+        };
+        assert!(matches!(
+            engine.load_record(&record),
+            Err(EngineError::InvalidFen { .. })
+        ));
+    }
+
+    #[test]
+    fn test_make_move_uci_needs_the_promotion_piece() {
+        let mut engine = Engine::with_config(EngineConfig {
+            search_depth: 1,
+            starting_position: RECORD_TEST_FEN.parse().unwrap(),
+        });
+        assert!(matches!(
+            engine.make_move_uci("b7b8"),
+            Err(EngineError::InvalidMove)
+        ));
+        assert!(engine.make_move_uci("b7b8r").is_ok());
     }
 
     #[test]

@@ -5,14 +5,11 @@ use std::num::NonZeroUsize;
 use std::ops::RangeInclusive;
 use std::str::FromStr;
 
-use common::bitboard::Square;
-
 use super::command_parser::UciCommand;
 use super::response_formatter::UciResponseFormatter;
 use crate::alpha_beta_searcher::DEFAULT_TT_SIZE_MB;
 use crate::board::Board;
 use crate::board::color::Color;
-use crate::board::piece::Piece;
 use crate::game::engine::{Engine, EngineConfig};
 use crate::tunable;
 
@@ -325,31 +322,12 @@ impl UciProtocol {
         Ok(())
     }
 
-    /// Apply a single UCI move to the engine
+    /// Makes one move in UCI notation, for example `e2e4` or `e7e8q`.
     fn apply_uci_move(&mut self, uci_move: &str) -> Result<(), String> {
-        // UCI moves are in format "e2e4" or "e7e8q" (with promotion)
-        if uci_move.len() < 4 || uci_move.len() > 5 {
-            return Err(format!("Invalid UCI move format: {uci_move}"));
-        }
-
-        let from_square = Square::from_algebraic(&uci_move[0..2])
-            .ok_or_else(|| format!("Invalid from square: {}", &uci_move[0..2]))?;
-        let to_square = Square::from_algebraic(&uci_move[2..4])
-            .ok_or_else(|| format!("Invalid to square: {}", &uci_move[2..4]))?;
-
-        let promotion = uci_move.chars().nth(4).map(|c| match c {
-            'r' => Piece::Rook,
-            'b' => Piece::Bishop,
-            'n' => Piece::Knight,
-            // 'q' and any unknown character promote to a queen.
-            _ => Piece::Queen,
-        });
-
         self.engine
-            .make_move_by_squares_with_promotion(from_square, to_square, promotion)
-            .map_err(|e| format!("Invalid move: {e:?}"))?;
-
-        Ok(())
+            .make_move_uci(uci_move)
+            .map(|_| ())
+            .map_err(|e| format!("Invalid move {uci_move}: {e}"))
     }
 
     /// Run the UCI protocol loop, reading from stdin and writing to stdout
