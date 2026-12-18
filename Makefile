@@ -1,6 +1,6 @@
 .PHONY: help setup toolchains test-toolchains coverage mutants miri install build dev test \
 	nextest perft deps docs links modules typos emdash rustdoc bench fmt fmt-check clippy clean \
-	clean-cache watch play search-bench profile lint pre-commit ci info tune-setup sprt sprt-status gauntlet perft-suite python-lint
+	clean-cache watch play search-bench profile lint pre-commit ci info tune-setup sprt sprt-status gauntlet perft-suite python-lint e2e
 
 # Build for the CPU of this machine. CI sets NATIVE_FLAGS to empty, because a cached
 # native binary can fail on a runner with a different CPU.
@@ -138,6 +138,14 @@ modules: ## Check for orphan source files, and for a module doc in each source f
 python-lint: ## Lint the Python scripts (ruff) and check their types (mypy, strict)
 	uv run ruff check
 	uv run mypy
+
+# Browser tests of the web UI (`chess web`). tests/e2e is a uv project with Playwright and pytest.
+# The first run downloads Chromium.
+e2e: ## Browser tests of the web UI with Playwright (downloads Chromium on the first run)
+	cargo build --release
+	cd tests/e2e && uv run mypy
+	cd tests/e2e && uv run playwright install chromium
+	cd tests/e2e && CHESS_BIN=$(CURDIR)/target/release/chess uv run pytest
 
 lint: fmt-check clippy typos emdash modules python-lint ## Run format checks, clippy, spelling, em dash, orphan, module doc, and Python checks
 

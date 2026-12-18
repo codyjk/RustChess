@@ -1,0 +1,27 @@
+# Browser tests of the web UI (`chess web`). This project is an exception to the rule that the
+# Python scripts use only the standard library: the tests need Playwright and pytest.
+# Run them with `make e2e` from the repository root.
+
+[project]
+name = "rustchess-e2e"
+version = "0.1.0"
+description = "Browser tests of the RustChess web UI"
+requires-python = ">=3.13"
+dependencies = ["pytest>=8.3", "pytest-playwright>=0.7"]
+
+[dependency-groups]
+dev = ["mypy>=1.15"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+# Each test starts its own server. A slow machine needs some seconds for the engine moves.
+addopts = "--browser chromium"
+# pytest-playwright 0.7 uses a fixture form that pytest 9 deprecates. The plugin must change it.
+filterwarnings = ["ignore::pytest.PytestRemovedIn10Warning"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["*.py"]

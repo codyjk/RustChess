@@ -16,3 +16,6 @@
 /tune/data/
 __pycache__/
 /.venv/
+# Browser tests (tests/e2e): the uv environment and the Playwright output
+/tests/e2e/.venv/
+/tests/e2e/test-results/
