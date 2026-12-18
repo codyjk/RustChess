@@ -11,3 +11,4 @@ pub mod mode;
 pub mod record;
 pub mod renderer;
 pub mod session;
+pub mod snapshot;

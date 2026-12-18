@@ -191,6 +191,11 @@ impl Engine {
         )
     }
 
+    /// Returns true if the side to move is in check.
+    pub fn is_in_check(&self) -> bool {
+        move_generator::current_player_is_in_check(&self.state.board, &self.move_generator)
+    }
+
     pub fn position_hashes(&self) -> &[u64] {
         &self.state.position_hashes
     }

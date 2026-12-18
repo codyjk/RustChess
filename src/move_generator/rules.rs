@@ -8,7 +8,7 @@ use crate::board::Board;
 use crate::board::color::Color;
 use crate::board::piece::Piece;
 
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GameEnding {
     Checkmate,
     Stalemate,
