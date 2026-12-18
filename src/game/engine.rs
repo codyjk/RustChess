@@ -220,26 +220,7 @@ impl Engine {
         to: Square,
         promotion: Option<Piece>,
     ) -> Result<ChessMove, EngineError> {
-        let valid_moves_with_notation = self.get_valid_moves();
-
-        let (chess_move, notation) = valid_moves_with_notation
-            .iter()
-            .find(|(m, _)| {
-                m.from_square() == from
-                    && m.to_square() == to
-                    && match (promotion, m) {
-                        (Some(piece), ChessMove::PawnPromotion(pm)) => {
-                            pm.promote_to_piece() == piece
-                        }
-                        (Some(_), _) => false,
-                        (None, _) => true,
-                    }
-            })
-            .ok_or(EngineError::InvalidMove)?
-            .clone();
-
-        self.commit(chess_move.clone(), notation, self.state.last_score)?;
-        Ok(chess_move)
+        self.make_legal_move(|m, _| moves_between(m, from, to, promotion))
     }
 
     /// Makes the legal move with the given algebraic notation, for example `Nf3`.
@@ -249,15 +230,7 @@ impl Engine {
     /// Returns `EngineError::InvalidMove` if no legal move has this notation, and
     /// `EngineError::BoardError` if the move cannot be applied.
     pub fn make_move_algebraic(&mut self, algebraic: String) -> Result<ChessMove, EngineError> {
-        let valid_moves = self.get_valid_moves();
-        let (chess_move, notation) = valid_moves
-            .iter()
-            .find(|(_, n)| n == &algebraic)
-            .ok_or(EngineError::InvalidMove)?
-            .clone();
-
-        self.commit(chess_move.clone(), notation, self.state.last_score)?;
-        Ok(chess_move)
+        self.make_legal_move(|_, notation| notation == algebraic)
     }
 
     /// Returns the best move for the side to move, but does not make it. The engine uses a book
@@ -286,58 +259,31 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// Returns `EngineError::SearchError` if the search fails, and `EngineError::BoardError` if the
-    /// move cannot be applied.
+    /// Returns `EngineError::SearchError` if the search fails.
     ///
     /// # Panics
     ///
-    /// Panics if the best move is not in the list of legal moves. That is a bug.
+    /// Panics if the best move is not a legal move or cannot be applied. That is a bug.
     pub fn make_best_move(&mut self) -> Result<ChessMove, EngineError> {
         let best_move = self.get_best_move()?;
-
-        // Get notation for the move
-        // Match by squares (from/to) instead of full equality to handle cases where
-        // check/checkmate effects aren't set on the best_move yet
-        let valid_moves = self.get_valid_moves();
-        let notation = valid_moves
-            .iter()
-            .find(|(m, _)| {
-                m.from_square() == best_move.from_square() && m.to_square() == best_move.to_square()
-            })
-            .map(|(_, n)| n.clone())
-            .expect("best_move should always be in valid_moves");
-
-        self.commit(best_move.clone(), notation, self.state.last_score)?;
-        Ok(best_move)
+        Ok(self.make_found_move(&best_move))
     }
 
     /// Finds the best move in `time_limit` and makes it.
     ///
     /// # Errors
     ///
-    /// Returns `EngineError::SearchError` if the search fails, and `EngineError::BoardError` if the
-    /// move cannot be applied.
+    /// Returns `EngineError::SearchError` if the search fails.
     ///
     /// # Panics
     ///
-    /// Panics if the best move is not in the list of legal moves. That is a bug.
+    /// Panics if the best move is not a legal move or cannot be applied. That is a bug.
     pub fn make_best_move_with_time_limit(
         &mut self,
         time_limit: Duration,
     ) -> Result<ChessMove, EngineError> {
         let best_move = self.get_best_move_with_time_limit(time_limit)?;
-
-        let valid_moves = self.get_valid_moves();
-        let notation = valid_moves
-            .iter()
-            .find(|(m, _)| {
-                m.from_square() == best_move.from_square() && m.to_square() == best_move.to_square()
-            })
-            .map(|(_, n)| n.clone())
-            .expect("best_move should always be in valid_moves");
-
-        self.commit(best_move.clone(), notation, self.state.last_score)?;
-        Ok(best_move)
+        Ok(self.make_found_move(&best_move))
     }
 
     pub fn get_score(&mut self, current_turn: Color) -> i16 {
@@ -469,6 +415,31 @@ impl Engine {
     }
 
     // Private helper methods
+
+    /// Makes the first legal move that `matches` accepts. `matches` gets each legal move and its
+    /// algebraic notation.
+    fn make_legal_move(
+        &mut self,
+        matches: impl Fn(&ChessMove, &str) -> bool,
+    ) -> Result<ChessMove, EngineError> {
+        let (chess_move, notation) = self
+            .get_valid_moves()
+            .into_iter()
+            .find(|(m, notation)| matches(m, notation))
+            .ok_or(EngineError::InvalidMove)?;
+        self.commit(chess_move.clone(), notation, self.state.last_score)?;
+        Ok(chess_move)
+    }
+
+    /// Makes a move that the book or the search found. The match uses the squares and the
+    /// promotion piece, because the found move does not always carry the check flags of the legal
+    /// move.
+    fn make_found_move(&mut self, found: &ChessMove) -> ChessMove {
+        let (from, to) = (found.from_square(), found.to_square());
+        let promotion = promotion_piece(found);
+        self.make_legal_move(|m, _| moves_between(m, from, to, promotion))
+            .expect("the engine should find only legal moves that it can apply")
+    }
 
     fn get_book_move(&mut self) -> Option<ChessMove> {
         if !self.use_book {
@@ -626,6 +597,27 @@ impl Engine {
             })
             .collect()
     }
+}
+
+/// Returns the promotion piece of `chess_move`, or `None` if it is not a pawn promotion.
+fn promotion_piece(chess_move: &ChessMove) -> Option<Piece> {
+    match chess_move {
+        ChessMove::PawnPromotion(promotion) => Some(promotion.promote_to_piece()),
+        _ => None,
+    }
+}
+
+/// Returns true if `chess_move` goes from `from` to `to`. If `promotion` is set, the move must
+/// also promote to that piece. If it is `None`, any promotion piece matches.
+fn moves_between(
+    chess_move: &ChessMove,
+    from: Square,
+    to: Square,
+    promotion: Option<Piece>,
+) -> bool {
+    chess_move.from_square() == from
+        && chess_move.to_square() == to
+        && promotion.is_none_or(|piece| promotion_piece(chess_move) == Some(piece))
 }
 
 /// Search performance statistics
@@ -889,6 +881,40 @@ mod tests {
         // Promote to knight
         let result = engine.make_move_by_squares_with_promotion(A7, A8, Some(Piece::Knight));
         assert!(result.is_ok(), "Should succeed with knight promotion");
+    }
+
+    #[test]
+    fn test_make_best_move_records_the_promotion_piece_it_played() {
+        // c8=Q and c8=R are both checkmate.
+        let mut position = chess_position! {
+            k.......
+            ..P.....
+            .K......
+            ........
+            ........
+            ........
+            ........
+            ........
+        };
+        position.set_turn(Color::White);
+        position.lose_castle_rights(CastleRights::all());
+
+        let mut engine = Engine::with_config(EngineConfig {
+            search_depth: 2,
+            starting_position: position,
+        });
+        engine.set_use_book(false);
+
+        let played = engine.make_best_move().unwrap();
+        let ChessMove::PawnPromotion(promotion) = &played else {
+            panic!("expected a promotion, got {played:?}");
+        };
+        let piece = promotion.promote_to_piece().to_fen_char(Color::White);
+        let notation = &engine.move_history()[0].notation;
+        assert!(
+            notation.contains(&format!("={piece}")),
+            "{notation} should name the piece {piece}"
+        );
     }
 
     #[test]
