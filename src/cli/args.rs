@@ -7,6 +7,7 @@ use super::analyze::BestMoveArgs;
 use super::dev::{DevCommand, EloArgs, PerftArgs, PuzzlesArgs, SearchBenchArgs};
 use super::game::{PlayArgs, PvpArgs, WatchArgs};
 use super::uci::UciArgs;
+use super::web::WebArgs;
 
 /// A classical chess engine implemented in Rust ♛
 #[derive(Parser)]
@@ -26,6 +27,11 @@ enum Command {
     Watch(WatchArgs),
     /// Play a game against another human on this computer.
     Pvp(PvpArgs),
+    /// Play the computer in a web browser.
+    ///
+    /// Starts a local web server and opens the page in your browser. The game stays on the
+    /// server, so you can reload the page.
+    Web(WebArgs),
     /// Print the best move for a position, in algebraic notation.
     #[command(alias = "calculate-best-move")]
     BestMove(BestMoveArgs),
@@ -61,6 +67,7 @@ impl Cli {
             Command::Play(args) => args.run(),
             Command::Watch(args) => args.run(),
             Command::Pvp(args) => args.run(),
+            Command::Web(args) => args.run(),
             Command::BestMove(args) => args.run(),
             Command::Uci(args) => args.run(),
             Command::Dev(command) => command.run(),
@@ -101,6 +108,23 @@ mod tests {
             Command::Watch(_)
         ));
         assert!(matches!(parse(&["pvp"]), Command::Pvp(_)));
+        assert!(matches!(parse(&["web"]), Command::Web(_)));
+        assert!(matches!(
+            parse(&[
+                "web",
+                "--movetime",
+                "500",
+                "-c",
+                "black",
+                "--port",
+                "8080",
+                "--host",
+                "::1",
+                "--no-open",
+                "--no-book"
+            ]),
+            Command::Web(_)
+        ));
         assert!(matches!(parse(&["uci"]), Command::Uci(_)));
         let fen = "1Q6/8/8/8/8/k1K5/8/8 w - - 0 1";
         assert!(matches!(
@@ -160,6 +184,10 @@ mod tests {
             vec!["best-move"],
             vec!["best-move", "--fen", "not a fen"],
             vec!["play", "--color", "green"],
+            vec!["web", "--color", "green"],
+            vec!["web", "--depth", "3", "--movetime", "100"],
+            vec!["web", "--movetime", "0"],
+            vec!["web", "--host", "not-an-address"],
             vec!["dev", "perft", "--strategy", "random"],
             vec!["unknown-command"],
         ] {
@@ -193,6 +221,10 @@ mod tests {
             (&["play"], "depth", "6"),
             (&["play"], "color", "random"),
             (&["watch"], "depth", "6"),
+            (&["web"], "depth", "6"),
+            (&["web"], "color", "random"),
+            (&["web"], "port", "0"),
+            (&["web"], "host", "127.0.0.1"),
             (&["best-move"], "depth", "4"),
             (&["dev", "perft"], "depth", "4"),
             (&["dev", "perft"], "strategy", "all"),

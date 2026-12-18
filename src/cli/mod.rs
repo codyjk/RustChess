@@ -6,5 +6,6 @@ mod args;
 mod dev;
 mod game;
 mod uci;
+mod web;
 
 pub(crate) use args::Cli;

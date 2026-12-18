@@ -4,6 +4,8 @@
 //! the chess rules. Each state has a version number. A request that changes the game sends the
 //! version that it saw, and the server rejects it if the game changed since then.
 
+use std::str::FromStr;
+
 use serde::{Deserialize, Serialize};
 
 use crate::board::color::Color;
@@ -43,6 +45,21 @@ pub enum SideChoice {
     White,
     Black,
     Random,
+}
+
+impl FromStr for SideChoice {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        match text {
+            "white" => Ok(SideChoice::White),
+            "black" => Ok(SideChoice::Black),
+            "random" => Ok(SideChoice::Random),
+            _ => Err(format!(
+                "invalid side {text:?}; options are: white, black, random"
+            )),
+        }
+    }
 }
 
 impl SideChoice {
