@@ -44,6 +44,7 @@ use crate::alpha_beta_searcher::SearchError;
 use crate::board::color::Color;
 use crate::chess_move::chess_move::ChessMove;
 use crate::game::action::GameAction;
+use crate::game::ctrl_c::stop_on_ctrl_c;
 use crate::game::display::GameDisplay;
 use crate::game::engine::{Engine, EngineConfig, EngineError};
 use crate::game::input_source::InputSource;
@@ -179,7 +180,19 @@ impl<I: InputSource, R: GameRenderer> GameLoop<I, R> {
 
     /// Executes a move input and returns an action if needed
     fn execute_move_input(&mut self, input: MoveInput) -> Option<GameAction> {
-        match self.engine.make_move_from_input(input) {
+        let result = if matches!(input, MoveInput::UseEngine) {
+            // Ctrl-C stops the engine search and ends the session.
+            let stop = self.engine.search_stop_flag();
+            let (result, interrupted) =
+                stop_on_ctrl_c(&stop, || self.engine.make_move_from_input(input));
+            if interrupted {
+                return Some(GameAction::Exit);
+            }
+            result
+        } else {
+            self.engine.make_move_from_input(input)
+        };
+        match result {
             Ok(_) => {
                 self.apply_frame_delay();
                 None

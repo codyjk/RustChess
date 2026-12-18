@@ -1,6 +1,7 @@
 //! Game loop and engine coordination.
 
 pub mod action;
+mod ctrl_c;
 pub mod display;
 pub mod engine;
 pub mod input_source;
